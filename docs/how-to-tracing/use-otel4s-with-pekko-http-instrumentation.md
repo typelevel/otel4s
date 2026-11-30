@@ -136,7 +136,7 @@ For the other direction, activate the current otel4s context before starting a J
 
 ```scala mdoc:silent
 import cats.effect.Sync
-import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.actor.ClassicActorSystemProvider
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model.HttpRequest
 import org.apache.pekko.util.ByteString
@@ -157,7 +157,7 @@ def useJContext[F[_]: Sync, A](use: JContext => A)(using
 
 def resolveIP[F[_]: Async: Tracer](using
     local: Local[F, Context],
-    actorSystem: ActorSystem
+    actorSystem: ClassicActorSystemProvider
 ): F[String] =
   Tracer[F].span("resolve-ip").surround {
     Async[F].flatMap(Async[F].executionContext) { ec =>

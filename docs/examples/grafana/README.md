@@ -13,8 +13,6 @@ Configure the project using your favorite tool, once again setup is similar to t
 
 Add settings to the `build.sbt`:
 ```scala
-scalaVersion := "@SCALA3_VERSION@"
-
 libraryDependencies ++= Seq(
   "org.typelevel" %% "otel4s-oteljava" % "@VERSION@", // <1>
   "io.opentelemetry" % "opentelemetry-exporter-otlp" % "@OPEN_TELEMETRY_VERSION@" % Runtime, // <2>
@@ -30,7 +28,6 @@ javaOptions += "-Dotel.exporter.otlp.endpoint=http://localhost:4317" // <6>
 
 Add directives to the `grafana.scala`:
 ```scala
-//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
@@ -137,11 +134,7 @@ object ExampleService extends IOApp.Simple {
           otel4s.tracerProvider.get("com.service.runtime"),
           otel4s.meterProvider.get("com.service.runtime"),
           Random.scalaUtilRandom[IO]
-        ).flatMapN { (tracer, meter, random) =>
-          given Tracer[IO] = tracer
-          given Meter[IO] = meter
-          given Random[IO] = random
-
+        ).flatMapN { case (given Tracer[IO], given Meter[IO], given Random[IO]) =>
           for {
             service <- ApiService[IO](
               minLatency = 40,

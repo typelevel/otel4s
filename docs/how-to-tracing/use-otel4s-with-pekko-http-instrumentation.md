@@ -22,7 +22,6 @@ Enable the plugin and add the dependencies to `build.sbt`:
 lazy val service = project
   .enablePlugins(JavaAgent)
   .settings(
-    scalaVersion := "@SCALA3_VERSION@",
     libraryDependencies ++= Seq(
       "org.typelevel"    %% "otel4s-oteljava"                          % "@VERSION@",
       "org.apache.pekko" %% "pekko-stream"                             % "@PEKKO_STREAM_VERSION@",
@@ -58,16 +57,15 @@ import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.oteljava.context.Context
 import org.typelevel.otel4s.trace.Tracer
 
-def program(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] = {
-  val _ = (tracer, local)
+def program(using Tracer[IO], Local[IO, Context]): IO[Unit] = {
+  val _ = (Tracer[IO], Local[IO, Context])
   IO.unit
 }
 
 val run: IO[Unit] =
   OtelJava.global[IO].flatMap { otel4s =>
     import otel4s.localContext
-    otel4s.tracerProvider.get("com.example").flatMap { tracer =>
-      given Tracer[IO] = tracer
+    otel4s.tracerProvider.get("com.example").flatMap { case given Tracer[IO] =>
       program
     }
   }
@@ -93,7 +91,7 @@ import org.typelevel.otel4s.Attribute
 
 import scala.concurrent.duration.*
 
-def route(using tracer: Tracer[IO], local: Local[IO, Context]): Route =
+def route(using Tracer[IO], Local[IO, Context]): Route =
   path("gen-random-name") {
     get {
       complete {
@@ -103,10 +101,7 @@ def route(using tracer: Tracer[IO], local: Local[IO, Context]): Route =
   }
 
 @WithSpan("generate-random-name")
-def generateRandomName(length: Int)(using
-    tracer: Tracer[IO],
-    local: Local[IO, Context]
-): String =
+def generateRandomName(length: Int)(using Tracer[IO], Local[IO, Context]): String =
   withJContext(JContext.current())(generate[IO](length)).unsafeRunSync()
 
 def generate[F[_]: Async: Tracer](length: Int): F[String] =

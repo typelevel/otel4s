@@ -11,8 +11,8 @@ Import `Tracer.Implicits.noop` where the application assembles the instrumented 
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-def program(using tracer: Tracer[IO]): IO[Unit] =
-  tracer.span("work").surround(IO.unit)
+def program(using Tracer[IO]): IO[Unit] =
+  Tracer[IO].span("work").surround(IO.unit)
 
 val result: IO[Unit] = {
   import Tracer.Implicits.noop
@@ -34,8 +34,8 @@ Use `Tracer.noop` when the application wires dependencies explicitly:
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-def program(using tracer: Tracer[IO]): IO[Unit] =
-  tracer.span("work").surround(IO.unit)
+def program(using Tracer[IO]): IO[Unit] =
+  Tracer[IO].span("work").surround(IO.unit)
 
 val result: IO[Unit] =
   program(using Tracer.noop[IO])

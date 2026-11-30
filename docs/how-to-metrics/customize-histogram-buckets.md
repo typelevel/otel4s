@@ -28,16 +28,16 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { meter =>
-        program(using meter)
+      otel4s.meterProvider.get("auth-service").flatMap { case given Meter[IO] =>
+        program
       }
     }
 
-  def program(using meter: Meter[IO]): IO[Unit] =
+  def program(using Meter[IO]): IO[Unit] =
     createLatencyHistogram.flatMap(_.record(0.12))
 
-  def createLatencyHistogram(using meter: Meter[IO]): IO[Histogram[IO, Double]] =
-    meter
+  def createLatencyHistogram(using Meter[IO]): IO[Histogram[IO, Double]] =
+    Meter[IO]
       .histogram[Double]("http.server.duration")
       .withUnit("s")
       .withExplicitBucketBoundaries(
@@ -75,13 +75,13 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object MainWithView extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO](configureBuilder).use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { meter =>
-        program(using meter)
+      otel4s.meterProvider.get("auth-service").flatMap { case given Meter[IO] =>
+        program
       }
     }
 
-  def program(using meter: Meter[IO]): IO[Unit] =
-    meter
+  def program(using Meter[IO]): IO[Unit] =
+    Meter[IO]
       .histogram[Double]("http.server.duration")
       .withUnit("s")
       .create

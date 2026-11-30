@@ -34,13 +34,12 @@ object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
       import otel4s.localContext
-      otel4s.tracerProvider.get("auth-service").flatMap { tracer =>
-        given Tracer[IO] = tracer
+      otel4s.tracerProvider.get("auth-service").flatMap { case given Tracer[IO] =>
         program
       }
     }
 
-  def program(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
+  def program(using Tracer[IO], Local[IO, Context]): IO[Unit] =
     Tracer[IO].currentSpanContext.flatMap(_ => Local[IO, Context].ask.void)
 }
 ```
@@ -64,7 +63,7 @@ def withJContext[F[_], A](ctx: JContext)(fa: F[A])(using
 ): F[A] =
   Local[F, Context].scope(fa)(Context.wrap(ctx))
 
-def handleRequest(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
+def handleRequest(using Tracer[IO], Local[IO, Context]): IO[Unit] =
   withJContext(JContext.current()) {
     Tracer[IO].span("request.handle").surround(IO.unit)
   }
@@ -99,7 +98,7 @@ def useJContext[F[_]: Sync, A](use: JContext => A)(using
     }
   }
 
-def callJavaLibrary(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
+def callJavaLibrary(using Tracer[IO], Local[IO, Context]): IO[Unit] =
   Tracer[IO].span("client.call").use { span =>
     useJContext[IO, String] { _ =>
       JSpan.current().getSpanContext.toString

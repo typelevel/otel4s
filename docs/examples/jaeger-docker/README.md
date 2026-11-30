@@ -15,8 +15,6 @@ Configure the project using your favorite tool:
 
 Add settings to the `build.sbt`:
 ```scala
-scalaVersion := "@SCALA3_VERSION@"
-
 libraryDependencies ++= Seq(
   "org.typelevel" %% "otel4s-oteljava" % "@VERSION@", // <1>
   "io.opentelemetry" % "opentelemetry-exporter-otlp" % "@OPEN_TELEMETRY_VERSION@" % Runtime, // <2>
@@ -32,7 +30,6 @@ javaOptions += "-Dotel.metrics.exporter=none"                  // <6>
 
 Add directives to the `tracing.scala`:
 ```scala
-//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
@@ -126,8 +123,7 @@ object TracingExample extends IOApp.Simple {
 
   def run: IO[Unit] =
     tracer
-      .evalMap { tracer =>
-        given Tracer[IO] = tracer
+      .evalMap { case given Tracer[IO] =>
         Work[IO].doWork
       }
       .use_

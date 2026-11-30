@@ -62,12 +62,12 @@ object Main extends IOApp.Simple {
 
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("auth-service").flatMap { tracer =>
-        program(using tracer)
+      otel4s.tracerProvider.get("auth-service").flatMap { case given Tracer[IO] =>
+        program
       }
     }
 
-  def program(using tracer: Tracer[IO]): IO[Unit] =
+  def program(using Tracer[IO]): IO[Unit] =
     Tracer[IO].span("test").use { span =>
       IO.println(s"jctx: ${JSpan.current().getSpanContext}") *>
         IO.println(s"otel4s: ${span.context}")

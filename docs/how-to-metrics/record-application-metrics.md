@@ -19,13 +19,13 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { meter =>
-        program(using meter)
+      otel4s.meterProvider.get("auth-service").flatMap { case given Meter[IO] =>
+        program
       }
     }
 
-  def program(using meter: Meter[IO]): IO[Unit] =
-    IO(meter).void
+  def program(using Meter[IO]): IO[Unit] =
+    IO(Meter[IO]).void
 }
 ```
 
@@ -54,12 +54,12 @@ case class UserMetrics(
 )
 
 object UserMetrics {
-  def create(using meter: Meter[IO]): IO[UserMetrics] =
+  def create(using Meter[IO]): IO[UserMetrics] =
     for {
-      missingUsers <- meter.counter[Long]("user.lookup.missing").create
-      cachedUsers <- meter.gauge[Long]("user.storage.size").create
-      activeRequests <- meter.upDownCounter[Long]("http.server.active_requests").create
-      lookupDuration <- meter.histogram[Double]("user.lookup.duration").withUnit("ms").create
+      missingUsers <- Meter[IO].counter[Long]("user.lookup.missing").create
+      cachedUsers <- Meter[IO].gauge[Long]("user.storage.size").create
+      activeRequests <- Meter[IO].upDownCounter[Long]("http.server.active_requests").create
+      lookupDuration <- Meter[IO].histogram[Double]("user.lookup.duration").withUnit("ms").create
     } yield UserMetrics(missingUsers, cachedUsers, activeRequests, lookupDuration)
 }
 ```
@@ -107,8 +107,8 @@ import cats.effect.Resource
 
 def registerStorageSize(
     storage: Ref[IO, Map[Long, User]]
-)(using meter: Meter[IO]): Resource[IO, Unit] =
-  meter
+)(using Meter[IO]): Resource[IO, Unit] =
+  Meter[IO]
     .observableGauge[Long]("user.storage.size")
     .withDescription("Current number of cached users")
     .createWithCallback { cb =>

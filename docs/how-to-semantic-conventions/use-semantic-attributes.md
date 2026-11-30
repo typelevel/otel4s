@@ -45,12 +45,12 @@ import org.typelevel.otel4s.trace.Tracer
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("http-server").flatMap { tracer =>
-        handleRequest(using tracer)
+      otel4s.tracerProvider.get("http-server").flatMap { case given Tracer[IO] =>
+        handleRequest
       }
     }
 
-  def handleRequest(using tracer: Tracer[IO]): IO[Unit] =
+  def handleRequest(using Tracer[IO]): IO[Unit] =
     Tracer[IO]
       .span(
         "GET /users/{id}",

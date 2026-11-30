@@ -23,7 +23,6 @@ lazy val service = project
   .in(file("service"))
   .settings(
     name := "service",
-    scalaVersion := "@SCALA3_VERSION@",
     javaAgents += "io.github.irevive" % "otel4s-opentelemetry-javaagent" % "@OTEL4S_AGENT_VERSION@", // <2>
     run / fork := true, // <3>
     javaOptions += "-Dcats.effect.trackFiberContext=true", // <4>

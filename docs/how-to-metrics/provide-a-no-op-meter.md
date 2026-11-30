@@ -12,8 +12,8 @@ Import `Meter.Implicits.noop` where the application assembles the instrumented p
 import cats.effect.IO
 import org.typelevel.otel4s.metrics.Meter
 
-def program(using meter: Meter[IO]): IO[Unit] =
-  meter.counter[Long]("requests").create.flatMap(_.inc())
+def program(using Meter[IO]): IO[Unit] =
+  Meter[IO].counter[Long]("requests").create.flatMap(_.inc())
 
 val result: IO[Unit] = {
   import Meter.Implicits.noop
@@ -35,8 +35,8 @@ Use `Meter.noop` when the application wires dependencies explicitly:
 import cats.effect.IO
 import org.typelevel.otel4s.metrics.Meter
 
-def program(using meter: Meter[IO]): IO[Unit] =
-  meter.counter[Long]("requests").create.flatMap(_.inc())
+def program(using Meter[IO]): IO[Unit] =
+  Meter[IO].counter[Long]("requests").create.flatMap(_.inc())
 
 val result: IO[Unit] =
   program(using Meter.noop[IO])

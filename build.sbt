@@ -552,8 +552,6 @@ lazy val docs = project
       "io.github.irevive" % "otel4s-opentelemetry-javaagent" % Otel4sAgentVersion % Test
     ),
     mdocVariables ++= Map(
-      "SCALA3_VERSION" -> Scala3,
-      "SCALA213_VERSION" -> Scala213,
       "OPEN_TELEMETRY_VERSION" -> OpenTelemetryVersion,
       "OPEN_TELEMETRY_INSTRUMENTATION_VERSION" -> OpenTelemetryInstrumentationVersion,
       "OPEN_TELEMETRY_INSTRUMENTATION_ALPHA_VERSION" -> OpenTelemetryInstrumentationAlphaVersion,

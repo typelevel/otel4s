@@ -167,7 +167,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.{SpanKind, Tracer}
 
-def serverSpan(using tracer: Tracer[IO]): IO[Unit] =
+def serverSpan(using Tracer[IO]): IO[Unit] =
   Tracer[IO]
     .spanBuilder("http.request")
     .withSpanKind(SpanKind.Server)
@@ -241,7 +241,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.{StatusCode, Tracer}
 
-def annotate(using tracer: Tracer[IO]): IO[Unit] =
+def annotate(using Tracer[IO]): IO[Unit] =
   Tracer[IO].span("job.run").use { span =>
     span
       .addEvent("job.started")

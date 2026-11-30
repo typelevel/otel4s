@@ -18,8 +18,6 @@ Configure the project using your favorite tool:
 
 Add settings to the `build.sbt`:
 ```scala
-scalaVersion := "@SCALA3_VERSION@"
-
 libraryDependencies ++= Seq(
   "org.typelevel" %% "otel4s-oteljava" % "@VERSION@", // <1>
   "io.opentelemetry" % "opentelemetry-exporter-otlp" % "@OPEN_TELEMETRY_VERSION@" % Runtime, // <2>
@@ -35,7 +33,6 @@ javaOptions += "-Dotel.exporter.otlp.endpoint=https://ingress.eu-west-1.aws.dash
 
 Add directives to the `tracing.scala`:
 ```scala
-//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
@@ -140,9 +137,7 @@ object TracingExample extends IOApp.Simple {
       .autoConfigured[IO]()
       .evalMap { otel4s =>
         otel4s.tracerProvider.get("com.service.runtime")
-          .flatMap { tracer =>
-            given Tracer[IO] = tracer
-
+          .flatMap { case given Tracer[IO] =>
             for {
               meter <- otel4s.meterProvider.get("com.service.runtime")
               histogram <- meter.histogram[Double]("work.execution.duration").create

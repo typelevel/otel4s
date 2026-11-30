@@ -27,14 +27,14 @@ import scala.concurrent.duration.*
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("messaging-service").flatMap { tracer =>
+      otel4s.tracerProvider.get("messaging-service").flatMap { case given Tracer[IO] =>
         Deferred[IO, Unit].flatMap { done =>
-          receiveMessage(done)(using tracer) >> done.get
+          receiveMessage(done) >> done.get
         }
       }
     }
 
-  def receiveMessage(done: Deferred[IO, Unit])(using tracer: Tracer[IO]): IO[Unit] =
+  def receiveMessage(done: Deferred[IO, Unit])(using Tracer[IO]): IO[Unit] =
     Tracer[IO].span("message.receive").startUnmanaged.flatMap { span =>
       sendAckLater(
         Tracer[IO].childScope(span.context) {

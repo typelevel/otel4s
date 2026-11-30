@@ -20,14 +20,14 @@ import org.typelevel.otel4s.trace.Tracer
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("auth-service").flatMap { tracer =>
+      otel4s.tracerProvider.get("auth-service").flatMap { case given Tracer[IO] =>
         handleIncoming(
           Map("traceparent" -> "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-        )(using tracer)
+        )
       }
     }
 
-  def handleIncoming(headers: Map[String, String])(using tracer: Tracer[IO]): IO[Unit] =
+  def handleIncoming(headers: Map[String, String])(using Tracer[IO]): IO[Unit] =
     Tracer[IO].joinOrRoot(headers) {
       Tracer[IO].span("request.handle").surround(IO.unit)
     }
@@ -43,7 +43,7 @@ new root context instead.
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-def handleIncoming(headers: Map[String, String])(using tracer: Tracer[IO]): IO[Unit] =
+def handleIncoming(headers: Map[String, String])(using Tracer[IO]): IO[Unit] =
   Tracer[IO].joinOrRoot(headers) {
     Tracer[IO].span("request.handle").surround(IO.unit)
   }
@@ -61,7 +61,7 @@ It writes the current trace context into the carrier you provide and returns the
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-def buildOutgoingHeaders(using tracer: Tracer[IO]): IO[Map[String, String]] =
+def buildOutgoingHeaders(using Tracer[IO]): IO[Map[String, String]] =
   Tracer[IO].span("request.outgoing").surround {
     Tracer[IO].propagate(Map.empty[String, String])
   }
@@ -76,7 +76,7 @@ import org.typelevel.otel4s.trace.Tracer
 def send(body: String, headers: Map[String, String]): IO[Unit] =
   IO.println(s"sending $body with headers $headers")
 
-def sendRequest(body: String)(using tracer: Tracer[IO]): IO[Unit] =
+def sendRequest(body: String)(using Tracer[IO]): IO[Unit] =
   Tracer[IO].span("request.outgoing").surround {
     Tracer[IO].propagate(Map.empty[String, String]).flatMap { headers =>
       send(body, headers)
@@ -110,12 +110,12 @@ given headersTextMapGetter: TextMapGetter[Headers] =
       headers.headers.map(_.name.toString)
   }
 
-def continueFromHttpHeaders(headers: Headers)(using tracer: Tracer[IO]): IO[Unit] =
+def continueFromHttpHeaders(headers: Headers)(using Tracer[IO]): IO[Unit] =
   Tracer[IO].joinOrRoot(headers) {
     Tracer[IO].span("http.handle").surround(IO.unit)
   }
 
-def injectIntoHttpHeaders(using tracer: Tracer[IO]): IO[Headers] =
+def injectIntoHttpHeaders(using Tracer[IO]): IO[Headers] =
   Tracer[IO].propagate(Headers.empty)
 ```
 

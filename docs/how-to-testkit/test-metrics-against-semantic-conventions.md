@@ -41,9 +41,7 @@ import org.typelevel.otel4s.metrics.{BucketBoundaries, Meter}
 import org.typelevel.otel4s.semconv.attributes.{HttpAttributes, ServerAttributes}
 import org.typelevel.otel4s.semconv.metrics.HttpMetrics
 
-def emitClientRequestDuration(meter: Meter[IO]): IO[Unit] = {
-  given currentMeter: Meter[IO] = meter
-
+def emitClientRequestDuration(using Meter[IO]): IO[Unit] =
   HttpMetrics.ClientRequestDuration
     .create[IO, Double](BucketBoundaries(0.01, 0.05, 0.1, 0.5, 1.0))
     .flatMap {
@@ -54,7 +52,6 @@ def emitClientRequestDuration(meter: Meter[IO]): IO[Unit] = {
         ServerAttributes.ServerPort(443L),
       )
     }
-}
 ```
 
 ## 3. Define the expectation and assertion helpers
@@ -117,7 +114,7 @@ def testSemanticMetric: IO[Unit] =
   MetricsTestkit.inMemory[IO]().use { testkit =>
     for {
       meter <- testkit.meterProvider.get("http-client")
-      _ <- emitClientRequestDuration(meter)
+      _ <- emitClientRequestDuration(using meter)
       metrics <- testkit.collectMetrics
       _ <- assertMetrics(
         metrics,

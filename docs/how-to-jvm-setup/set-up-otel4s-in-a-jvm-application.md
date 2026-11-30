@@ -4,11 +4,28 @@ Use this page when you want to start a JVM application with `otel4s-oteljava` an
 
 ## 1. Add the dependencies
 
-@:select(build-tool)
+@:select(build-tool) @@@
 
 @:choice(sbt)
 
 Add settings to `build.sbt`:
+
+@:select(scala-version)
+
+@:choice(scala-3)
+
+```scala
+scalaVersion := "@SCALA3_VERSION@"
+```
+
+@:choice(scala-2)
+
+```scala
+scalaVersion := "@SCALA213_VERSION@"
+scalacOptions += "-Xsource:3"
+```
+
+@:@
 
 ```scala
 libraryDependencies ++= Seq(
@@ -24,18 +41,21 @@ javaOptions += "-Dotel.java.global-autoconfigure.enabled=true" // <4>
 Add directives to the `*.scala` file:
 
 ```scala
+//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
 //> using javaOpt "-Dotel.java.global-autoconfigure.enabled=true" // <4>
 ```
 
-@:@
+@@@
 
 1. Add `otel4s-oteljava`
 2. Add an OTLP exporter
 3. Add the OpenTelemetry Java autoconfigure extension
 4. Enable SDK autoconfiguration
+
+On Scala 2.13, write `(implicit x: T)` instead of `(using x: T)`, and a named `implicit val x: T = ...` instead of `given`.
 
 ## 2. Configure the SDK
 

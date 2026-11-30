@@ -46,7 +46,7 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      implicit val meterProvider: MeterProvider[IO] = otel4s.meterProvider
+      given meterProvider: MeterProvider[IO] = otel4s.meterProvider
 
       IORuntimeMetrics
         .register[IO](runtime.metrics, IORuntimeMetrics.Config.default)
@@ -75,10 +75,10 @@ attributes.
 For example, to disable CPU starvation metrics:
 
 ```scala mdoc:silent
-import org.typelevel.otel4s.instrumentation.ce.IORuntimeMetrics.Config._
+import org.typelevel.otel4s.instrumentation.ce.IORuntimeMetrics.Config.*
 import org.typelevel.otel4s.metrics.MeterProvider
 
-val runtime = cats.effect.unsafe.implicits.global
+val ioRuntime = cats.effect.unsafe.implicits.global
 
 val config: IORuntimeMetrics.Config =
   IORuntimeMetrics.Config(
@@ -86,8 +86,8 @@ val config: IORuntimeMetrics.Config =
     WorkStealingThreadPoolConfig.enabled
   )
 
-def register(implicit meterProvider: MeterProvider[IO]) =
-  IORuntimeMetrics.register[IO](runtime.metrics, config)
+def register(using meterProvider: MeterProvider[IO]) =
+  IORuntimeMetrics.register[IO](ioRuntime.metrics, config)
 ```
 
 For the complete metric catalog and configuration surface, see the

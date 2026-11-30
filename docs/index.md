@@ -20,11 +20,28 @@ JVM-only `otel4s-oteljava` backend, which implements those APIs with OpenTelemet
 
 For a JVM application, add the OpenTelemetry Java backend, OTLP exporter, and autoconfiguration extension.
 
-@:select(build-tool)
+@:select(build-tool) @@@
 
 @:choice(sbt)
 
 Add these settings to `build.sbt`:
+
+@:select(scala-version)
+
+@:choice(scala-3)
+
+```scala
+scalaVersion := "@SCALA3_VERSION@"
+```
+
+@:choice(scala-2)
+
+```scala
+scalaVersion := "@SCALA213_VERSION@"
+scalacOptions += "-Xsource:3"
+```
+
+@:@
 
 ```scala
 libraryDependencies ++= Seq(
@@ -40,13 +57,16 @@ javaOptions += "-Dotel.java.global-autoconfigure.enabled=true"
 Add these directives to the `*.scala` file:
 
 ```scala
+//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@"
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@"
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@"
 //> using javaOpt "-Dotel.java.global-autoconfigure.enabled=true"
 ```
 
-@:@
+@@@
+
+On Scala 2.13, write `(implicit x: T)` instead of `(using x: T)`, and a named `implicit val x: T = ...` instead of `given`.
 
 Create a tracer and meter, then record a span and counter measurement:
 

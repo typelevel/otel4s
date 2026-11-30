@@ -18,12 +18,12 @@ import org.typelevel.otel4s.trace.Tracer
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("auth-service").flatMap { implicit tracer =>
-        handleRequest(userId = 42L)
+      otel4s.tracerProvider.get("auth-service").flatMap { tracer =>
+        handleRequest(userId = 42L)(using tracer)
       }
     }
 
-  def handleRequest(userId: Long)(implicit tracer: Tracer[IO]): IO[Unit] =
+  def handleRequest(userId: Long)(using tracer: Tracer[IO]): IO[Unit] =
     Tracer[IO].currentSpanContext.flatMap(_ => IO.println(s"handling user $userId"))
 }
 ```
@@ -43,7 +43,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.Tracer
 
-def handleRequest(userId: Long)(implicit tracer: Tracer[IO]): IO[Unit] =
+def handleRequest(userId: Long)(using tracer: Tracer[IO]): IO[Unit] =
   Tracer[IO].span("http.request", Attribute("user.id", userId)).surround {
     Tracer[IO].currentSpanContext.flatMap(_ => IO.println(s"handling user $userId"))
   }
@@ -56,7 +56,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.Tracer
 
-def handleRequest(userId: Long)(implicit tracer: Tracer[IO]): IO[Unit] =
+def handleRequest(userId: Long)(using tracer: Tracer[IO]): IO[Unit] =
   Tracer[IO].span("http.request", Attribute("user.id", userId)).use { span =>
     span.addEvent("loading-user").flatMap { _ =>
       span.addAttribute(Attribute("user.found", true))
@@ -73,15 +73,15 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.Tracer
 
-def handleRequest(userId: Long)(implicit tracer: Tracer[IO]): IO[Unit] =
+def handleRequest(userId: Long)(using tracer: Tracer[IO]): IO[Unit] =
   Tracer[IO].span("http.request", Attribute("user.id", userId)).surround {
     validateUser(userId).flatMap(_ => fetchUser(userId))
   }
 
-def validateUser(userId: Long)(implicit tracer: Tracer[IO]): IO[Unit] =
+def validateUser(userId: Long)(using tracer: Tracer[IO]): IO[Unit] =
   Tracer[IO].span("user.validate").surround(IO.println(s"validating user $userId"))
 
-def fetchUser(userId: Long)(implicit tracer: Tracer[IO]): IO[Unit] =
+def fetchUser(userId: Long)(using tracer: Tracer[IO]): IO[Unit] =
   Tracer[IO].span("user.fetch").use { span =>
     span.addEvent("loading-user").flatMap { _ =>
       span.addAttribute(Attribute("user.found", true)).flatMap { _ =>
@@ -99,7 +99,7 @@ Use `rootSpan` when the current work should not inherit the active trace context
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-def runIndependentTask(implicit tracer: Tracer[IO]): IO[Unit] =
+def runIndependentTask(using tracer: Tracer[IO]): IO[Unit] =
   Tracer[IO].rootSpan("maintenance.run").surround {
     Tracer[IO].span("cleanup").surround(IO.println("cleanup"))
   }

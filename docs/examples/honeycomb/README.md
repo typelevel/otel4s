@@ -21,6 +21,8 @@ Configure the project using your favorite tool:
 
 Add settings to the `build.sbt`:
 ```scala
+scalaVersion := "@SCALA3_VERSION@"
+
 libraryDependencies ++= Seq(
   "org.typelevel" %% "otel4s-oteljava" % "@VERSION@", // <1>
   "io.opentelemetry" % "opentelemetry-exporter-otlp" % "@OPEN_TELEMETRY_VERSION@" % Runtime, // <2>
@@ -36,6 +38,7 @@ javaOptions += "-Dotel.exporter.otlp.endpoint=https://api.honeycomb.io/"  // <6>
 
 Add directives to the `tracing.scala`:
 ```scala
+//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
@@ -96,13 +99,13 @@ import java.util.concurrent.TimeUnit
 import cats.effect.{Async, IO, IOApp}
 import cats.effect.std.Console
 import cats.effect.std.Random
-import cats.syntax.all._
+import cats.syntax.all.*
 import org.typelevel.otel4s.{Attribute, AttributeKey}
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.metrics.Histogram
 import org.typelevel.otel4s.trace.Tracer
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 trait Work[F[_]] {
   def doWork: F[Unit]
@@ -143,7 +146,9 @@ object TracingExample extends IOApp.Simple {
       .autoConfigured[IO]()
       .evalMap { otel4s =>
         otel4s.tracerProvider.get("com.service.runtime")
-          .flatMap { implicit tracer: Tracer[IO] =>
+          .flatMap { tracer =>
+            given Tracer[IO] = tracer
+
             for {
               meter <- otel4s.meterProvider.get("com.service.runtime")
               histogram <- meter.histogram[Double]("work.execution.duration").create

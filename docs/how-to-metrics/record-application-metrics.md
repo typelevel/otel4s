@@ -19,12 +19,12 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { implicit meter =>
-        program
+      otel4s.meterProvider.get("auth-service").flatMap { meter =>
+        program(using meter)
       }
     }
 
-  def program(implicit meter: Meter[IO]): IO[Unit] =
+  def program(using meter: Meter[IO]): IO[Unit] =
     IO(meter).void
 }
 ```
@@ -54,7 +54,7 @@ case class UserMetrics(
 )
 
 object UserMetrics {
-  def create(implicit meter: Meter[IO]): IO[UserMetrics] =
+  def create(using meter: Meter[IO]): IO[UserMetrics] =
     for {
       missingUsers <- meter.counter[Long]("user.lookup.missing").create
       cachedUsers <- meter.gauge[Long]("user.storage.size").create
@@ -72,7 +72,7 @@ Use the instruments inline with the work they measure.
 import java.util.concurrent.TimeUnit
 
 import cats.effect.{IO, Ref}
-import cats.syntax.all._
+import cats.syntax.all.*
 
 case class User(id: Long, email: String)
 
@@ -107,7 +107,7 @@ import cats.effect.Resource
 
 def registerStorageSize(
     storage: Ref[IO, Map[Long, User]]
-)(implicit meter: Meter[IO]): Resource[IO, Unit] =
+)(using meter: Meter[IO]): Resource[IO, Unit] =
   meter
     .observableGauge[Long]("user.storage.size")
     .withDescription("Current number of cached users")

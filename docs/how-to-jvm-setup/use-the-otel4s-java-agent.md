@@ -23,6 +23,7 @@ lazy val service = project
   .in(file("service"))
   .settings(
     name := "service",
+    scalaVersion := "@SCALA3_VERSION@",
     javaAgents += "io.github.irevive" % "otel4s-opentelemetry-javaagent" % "@OTEL4S_AGENT_VERSION@", // <2>
     run / fork := true, // <3>
     javaOptions += "-Dcats.effect.trackFiberContext=true", // <4>
@@ -103,7 +104,7 @@ import org.typelevel.otel4s.oteljava.context.IOLocalContextStorage
 import org.typelevel.otel4s.trace.TracerProvider
 
 object Main extends IOApp.Simple {
-  implicit val localProvider: LocalProvider[IO, Context] =
+  given localProvider: LocalProvider[IO, Context] =
     IOLocalContextStorage.localProvider[IO]
 
   def run: IO[Unit] =

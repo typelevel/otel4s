@@ -32,8 +32,9 @@ lazy val scalaJSLinkerSettings = Def.settings(
 
 val Scala212 = "2.12.21"
 val Scala213 = "2.13.18"
-ThisBuild / crossScalaVersions := Seq(Scala213, "3.3.9")
-ThisBuild / scalaVersion := Scala213 // the default Scala
+val Scala3 = "3.3.9"
+ThisBuild / crossScalaVersions := Seq(Scala213, Scala3)
+ThisBuild / scalaVersion := Scala3 // the default Scala
 
 ThisBuild / mergifyStewardConfig := None
 ThisBuild / mergifyLabelPaths := Map(
@@ -551,6 +552,8 @@ lazy val docs = project
       "io.github.irevive" % "otel4s-opentelemetry-javaagent" % Otel4sAgentVersion % Test
     ),
     mdocVariables ++= Map(
+      "SCALA3_VERSION" -> Scala3,
+      "SCALA213_VERSION" -> Scala213,
       "OPEN_TELEMETRY_VERSION" -> OpenTelemetryVersion,
       "OPEN_TELEMETRY_INSTRUMENTATION_VERSION" -> OpenTelemetryInstrumentationVersion,
       "OPEN_TELEMETRY_INSTRUMENTATION_ALPHA_VERSION" -> OpenTelemetryInstrumentationAlphaVersion,
@@ -558,7 +561,7 @@ lazy val docs = project
       "PEKKO_HTTP_VERSION" -> PekkoHttpVersion,
       "PEKKO_STREAM_VERSION" -> PekkoStreamVersion,
     ),
-    tlSiteApiPackage := Some("org.typelevel.otel4s"),
+    tlSiteApiPackage := None,
     tlSiteHelium ~= (_.site.internalCSS(laika.ast.Path.Root / "site.css")),
     run / fork := true,
     javaOptions += "-Dcats.effect.trackFiberContext=true",
@@ -585,8 +588,8 @@ lazy val docs = project
           ).withSeparateEbooks,
           SelectionConfig(
             "scala-version",
-            ChoiceConfig("scala-2", "Scala 2"),
-            ChoiceConfig("scala-3", "Scala 3")
+            ChoiceConfig("scala-3", "Scala 3"),
+            ChoiceConfig("scala-2", "Scala 2.13")
           ).withSeparateEbooks,
         )
       )

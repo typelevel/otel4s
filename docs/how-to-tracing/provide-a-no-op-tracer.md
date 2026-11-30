@@ -11,7 +11,7 @@ Import `Tracer.Implicits.noop` where the application assembles the instrumented 
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-def program(implicit tracer: Tracer[IO]): IO[Unit] =
+def program(using tracer: Tracer[IO]): IO[Unit] =
   tracer.span("work").surround(IO.unit)
 
 val result: IO[Unit] = {
@@ -26,7 +26,24 @@ The program runs normally, but the no-op tracer does not record or export the sp
 
 Use `Tracer.noop` when the application wires dependencies explicitly:
 
+@:select(scala-version)
+
+@:choice(scala-3)
+
 ```scala mdoc:reset:silent
+import cats.effect.IO
+import org.typelevel.otel4s.trace.Tracer
+
+def program(using tracer: Tracer[IO]): IO[Unit] =
+  tracer.span("work").surround(IO.unit)
+
+val result: IO[Unit] =
+  program(using Tracer.noop[IO])
+```
+
+@:choice(scala-2)
+
+```scala
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
@@ -36,6 +53,8 @@ def program(implicit tracer: Tracer[IO]): IO[Unit] =
 val result: IO[Unit] =
   program(Tracer.noop[IO])
 ```
+
+@:@
 
 If the program also requires metrics capability, see
 [Provide a no-op meter](../how-to-metrics/provide-a-no-op-meter.md).

@@ -42,7 +42,7 @@ import org.typelevel.otel4s.semconv.attributes.{HttpAttributes, ServerAttributes
 import org.typelevel.otel4s.semconv.metrics.HttpMetrics
 
 def emitClientRequestDuration(meter: Meter[IO]): IO[Unit] = {
-  implicit val currentMeter: Meter[IO] = meter
+  given currentMeter: Meter[IO] = meter
 
   HttpMetrics.ClientRequestDuration
     .create[IO, Double](BucketBoundaries(0.01, 0.05, 0.1, 0.5, 1.0))
@@ -97,7 +97,7 @@ def histogramExpectation(spec: MetricSpec): MetricExpectation.Histogram = {
 }
 
 def assertMetrics(metrics: List[MetricData], expected: MetricExpectation*): IO[Unit] =
-  MetricExpectations.checkAll(metrics, expected: _*) match {
+  MetricExpectations.checkAll(metrics, expected*) match {
     case Right(_) =>
       IO.unit
     case Left(mismatches) =>

@@ -34,12 +34,13 @@ object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
       import otel4s.localContext
-      otel4s.tracerProvider.get("auth-service").flatMap { implicit tracer =>
+      otel4s.tracerProvider.get("auth-service").flatMap { tracer =>
+        given Tracer[IO] = tracer
         program
       }
     }
 
-  def program(implicit tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
+  def program(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
     Tracer[IO].currentSpanContext.flatMap(_ => Local[IO, Context].ask.void)
 }
 ```
@@ -54,16 +55,16 @@ Use this pattern at a handler boundary, when a Java framework or library gives y
 ```scala mdoc:silent
 import cats.effect.IO
 import cats.mtl.Local
-import io.opentelemetry.context.{Context => JContext}
+import io.opentelemetry.context.Context as JContext
 import org.typelevel.otel4s.oteljava.context.Context
 import org.typelevel.otel4s.trace.Tracer
 
-def withJContext[F[_], A](ctx: JContext)(fa: F[A])(implicit
+def withJContext[F[_], A](ctx: JContext)(fa: F[A])(using
     L: Local[F, Context]
 ): F[A] =
   Local[F, Context].scope(fa)(Context.wrap(ctx))
 
-def handleRequest(implicit tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
+def handleRequest(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
   withJContext(JContext.current()) {
     Tracer[IO].span("request.handle").surround(IO.unit)
   }
@@ -80,13 +81,13 @@ the current Java context.
 ```scala mdoc:silent
 import cats.effect.{IO, Sync}
 import cats.mtl.Local
-import cats.syntax.flatMap._
-import io.opentelemetry.api.trace.{Span => JSpan}
-import io.opentelemetry.context.{Context => JContext}
+import cats.syntax.flatMap.*
+import io.opentelemetry.api.trace.Span as JSpan
+import io.opentelemetry.context.Context as JContext
 import org.typelevel.otel4s.oteljava.context.Context
 import org.typelevel.otel4s.trace.Tracer
 
-def useJContext[F[_]: Sync, A](use: JContext => A)(implicit
+def useJContext[F[_]: Sync, A](use: JContext => A)(using
     L: Local[F, Context]
 ): F[A] =
   Local[F, Context].ask.flatMap { ctx =>
@@ -98,7 +99,7 @@ def useJContext[F[_]: Sync, A](use: JContext => A)(implicit
     }
   }
 
-def callJavaLibrary(implicit tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
+def callJavaLibrary(using tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] =
   Tracer[IO].span("client.call").use { span =>
     useJContext[IO, String] { _ =>
       JSpan.current().getSpanContext.toString

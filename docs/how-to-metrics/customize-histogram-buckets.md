@@ -28,15 +28,15 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { implicit meter =>
-        program
+      otel4s.meterProvider.get("auth-service").flatMap { meter =>
+        program(using meter)
       }
     }
 
-  def program(implicit meter: Meter[IO]): IO[Unit] =
+  def program(using meter: Meter[IO]): IO[Unit] =
     createLatencyHistogram.flatMap(_.record(0.12))
 
-  def createLatencyHistogram(implicit meter: Meter[IO]): IO[Histogram[IO, Double]] =
+  def createLatencyHistogram(using meter: Meter[IO]): IO[Histogram[IO, Double]] =
     meter
       .histogram[Double]("http.server.duration")
       .withUnit("s")
@@ -60,7 +60,7 @@ This is the right path when the histogram is created by:
 In this example, the histogram is still named `http.server.duration` and records values in seconds.
 
 ```scala mdoc:silent
-import java.{util => ju}
+import java.util as ju
 
 import cats.effect.{IO, IOApp}
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdkBuilder
@@ -75,12 +75,12 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object MainWithView extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO](configureBuilder).use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { implicit meter =>
-        program
+      otel4s.meterProvider.get("auth-service").flatMap { meter =>
+        program(using meter)
       }
     }
 
-  def program(implicit meter: Meter[IO]): IO[Unit] =
+  def program(using meter: Meter[IO]): IO[Unit] =
     meter
       .histogram[Double]("http.server.duration")
       .withUnit("s")

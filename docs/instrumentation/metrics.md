@@ -60,7 +60,6 @@ Use `MeterProvider[F].get` when the meter does not need a version or schema URL.
 
 ```scala mdoc:silent
 import cats.effect.IO
-import org.typelevel.otel4s.metrics.Meter
 import org.typelevel.otel4s.oteljava.OtelJava
 
 val program: IO[Unit] =
@@ -69,9 +68,7 @@ val program: IO[Unit] =
       .meter("com.example.checkout")
       .withVersion("1.0.0")
       .get
-      .flatMap { implicit meter: Meter[IO] =>
-        Meter[IO].counter[Long]("checkout.requests").create.flatMap(_.inc())
-      }
+      .flatMap(_.counter[Long]("checkout.requests").create.flatMap(_.inc()))
   }
 ```
 

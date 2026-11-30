@@ -15,6 +15,8 @@ Configure the project using your favorite tool:
 
 Add settings to the `build.sbt`:
 ```scala
+scalaVersion := "@SCALA3_VERSION@"
+
 libraryDependencies ++= Seq(
   "org.typelevel" %% "otel4s-oteljava" % "@VERSION@", // <1>
   "io.opentelemetry" % "opentelemetry-exporter-otlp" % "@OPEN_TELEMETRY_VERSION@" % Runtime, // <2>
@@ -30,6 +32,7 @@ javaOptions += "-Dotel.metrics.exporter=none"                  // <6>
 
 Add directives to the `tracing.scala`:
 ```scala
+//> using scala "@SCALA3_VERSION@"
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
@@ -79,12 +82,12 @@ $ docker run --name jaeger \
 import cats.effect.{Async, IO, IOApp, Resource}
 import cats.effect.std.Console
 import cats.effect.std.Random
-import cats.syntax.all._
+import cats.syntax.all.*
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.trace.Tracer
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 trait Work[F[_]] {
   def doWork: F[Unit]
@@ -123,7 +126,8 @@ object TracingExample extends IOApp.Simple {
 
   def run: IO[Unit] =
     tracer
-      .evalMap { implicit tracer: Tracer[IO] =>
+      .evalMap { tracer =>
+        given Tracer[IO] = tracer
         Work[IO].doWork
       }
       .use_

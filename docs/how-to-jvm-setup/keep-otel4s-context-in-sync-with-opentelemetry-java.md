@@ -49,7 +49,7 @@ Create `OtelJava` with a `LocalProvider[IO, Context]` backed by `IOLocalContextS
 
 ```scala mdoc:silent
 import cats.effect.{IO, IOApp}
-import io.opentelemetry.api.trace.{Span => JSpan}
+import io.opentelemetry.api.trace.Span as JSpan
 import org.typelevel.otel4s.context.LocalProvider
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.oteljava.context.Context
@@ -57,17 +57,17 @@ import org.typelevel.otel4s.oteljava.context.IOLocalContextStorage
 import org.typelevel.otel4s.trace.Tracer
 
 object Main extends IOApp.Simple {
-  implicit val provider: LocalProvider[IO, Context] =
+  given provider: LocalProvider[IO, Context] =
     IOLocalContextStorage.localProvider[IO]
 
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("auth-service").flatMap { implicit tracer =>
-        program
+      otel4s.tracerProvider.get("auth-service").flatMap { tracer =>
+        program(using tracer)
       }
     }
 
-  def program(implicit tracer: Tracer[IO]): IO[Unit] =
+  def program(using tracer: Tracer[IO]): IO[Unit] =
     Tracer[IO].span("test").use { span =>
       IO.println(s"jctx: ${JSpan.current().getSpanContext}") *>
         IO.println(s"otel4s: ${span.context}")

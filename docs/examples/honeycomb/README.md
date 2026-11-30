@@ -142,14 +142,12 @@ object TracingExample extends IOApp.Simple {
     OtelJava
       .autoConfigured[IO]()
       .evalMap { otel4s =>
-        otel4s.tracerProvider.get("com.service.runtime")
-          .flatMap { case given Tracer[IO] =>
-            for {
-              meter <- otel4s.meterProvider.get("com.service.runtime")
-              histogram <- meter.histogram[Double]("work.execution.duration").create
-              _ <- Work[IO](histogram).doWork
-            } yield ()
-          }
+        for {
+          given Tracer[IO] <- otel4s.tracerProvider.get("com.service.runtime")
+          meter <- otel4s.meterProvider.get("com.service.runtime")
+          histogram <- meter.histogram[Double]("work.execution.duration").create
+          _ <- Work[IO](histogram).doWork
+        } yield ()
       }
       .use_
   }

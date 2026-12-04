@@ -57,7 +57,6 @@ Use `TracerProvider[F].get` when the tracer does not need a version or schema UR
 ```scala mdoc:reset:silent
 import cats.effect.IO
 import org.typelevel.otel4s.oteljava.OtelJava
-import org.typelevel.otel4s.trace.Tracer
 
 val program: IO[Unit] =
   OtelJava.autoConfigured[IO]().use { otel4s =>
@@ -65,9 +64,7 @@ val program: IO[Unit] =
       .tracer("com.example.checkout")
       .withVersion("1.0.0")
       .get
-      .flatMap { implicit tracer: Tracer[IO] =>
-        Tracer[IO].span("checkout").use_
-      }
+      .flatMap(_.span("checkout").use_)
   }
 ```
 
@@ -170,7 +167,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.{SpanKind, Tracer}
 
-def serverSpan(implicit tracer: Tracer[IO]): IO[Unit] =
+def serverSpan(using Tracer[IO]): IO[Unit] =
   Tracer[IO]
     .spanBuilder("http.request")
     .withSpanKind(SpanKind.Server)
@@ -244,7 +241,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.{StatusCode, Tracer}
 
-def annotate(implicit tracer: Tracer[IO]): IO[Unit] =
+def annotate(using Tracer[IO]): IO[Unit] =
   Tracer[IO].span("job.run").use { span =>
     span
       .addEvent("job.started")

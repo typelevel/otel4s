@@ -35,7 +35,7 @@ import cats.effect.IO
 import org.typelevel.otel4s.{AnyValue, Attribute}
 import org.typelevel.otel4s.logs.{Logger, Severity}
 
-final class ServiceLogBridge(logger: Logger[IO, _]) {
+final class ServiceLogBridge(logger: Logger[IO, ?]) {
   def requestFailed: IO[Unit] =
     logger.logRecordBuilder
       .withSeverity(Severity.error)
@@ -61,7 +61,7 @@ import io.opentelemetry.sdk.logs.data.LogRecordData
 import org.typelevel.otel4s.oteljava.testkit.logs.{LogRecordExpectation, LogRecordExpectations}
 
 def assertLogs(records: List[LogRecordData], expected: LogRecordExpectation*): IO[Unit] =
-  LogRecordExpectations.checkAll(records, expected: _*) match {
+  LogRecordExpectations.checkAll(records, expected*) match {
     case Right(_) =>
       IO.unit
     case Left(mismatches) =>

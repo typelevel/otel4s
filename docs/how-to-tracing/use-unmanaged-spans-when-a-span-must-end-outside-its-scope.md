@@ -22,19 +22,19 @@ import cats.effect.{Deferred, IO, IOApp, Spawn}
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.trace.Tracer
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.tracerProvider.get("messaging-service").flatMap { implicit tracer =>
+      otel4s.tracerProvider.get("messaging-service").flatMap { case given Tracer[IO] =>
         Deferred[IO, Unit].flatMap { done =>
           receiveMessage(done) >> done.get
         }
       }
     }
 
-  def receiveMessage(done: Deferred[IO, Unit])(implicit tracer: Tracer[IO]): IO[Unit] =
+  def receiveMessage(done: Deferred[IO, Unit])(using Tracer[IO]): IO[Unit] =
     Tracer[IO].span("message.receive").startUnmanaged.flatMap { span =>
       sendAckLater(
         Tracer[IO].childScope(span.context) {
@@ -71,7 +71,7 @@ If you forget to end it, the span remains open:
 
 ```scala mdoc:silent:reset
 import cats.Monad
-import cats.syntax.flatMap._
+import cats.syntax.flatMap.*
 import org.typelevel.otel4s.trace.{StatusCode, Tracer}
 
 def leaked[F[_]: Monad: Tracer]: F[Unit] =
@@ -101,7 +101,7 @@ Without `childScope`, the later span attaches to the current parent instead of t
 
 ```scala mdoc:silent:reset
 import cats.Monad
-import cats.syntax.flatMap._
+import cats.syntax.flatMap.*
 import org.typelevel.otel4s.trace.Tracer
 
 def nonPropagated[F[_]: Monad: Tracer]: F[Unit] =

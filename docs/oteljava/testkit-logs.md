@@ -20,7 +20,7 @@ import org.typelevel.otel4s.oteljava.testkit.{
   InstrumentationScopeExpectation,
   TelemetryResourceExpectation
 }
-import org.typelevel.otel4s.oteljava.testkit.logs._
+import org.typelevel.otel4s.oteljava.testkit.logs.*
 ```
 
 ## `LogsTestkit`
@@ -280,7 +280,7 @@ def assertLogs(
     records: List[LogRecordData],
     expected: LogRecordExpectation*
 ): Unit =
-  LogRecordExpectations.checkAllDistinct(records, expected: _*) match {
+  LogRecordExpectations.checkAllDistinct(records, expected*) match {
     case Right(_) =>
       ()
     case Left(mismatches) =>

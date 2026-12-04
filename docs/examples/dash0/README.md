@@ -90,13 +90,13 @@ import java.util.concurrent.TimeUnit
 import cats.effect.{Async, IO, IOApp}
 import cats.effect.std.Console
 import cats.effect.std.Random
-import cats.syntax.all._
+import cats.syntax.all.*
 import org.typelevel.otel4s.{Attribute, AttributeKey}
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.metrics.Histogram
 import org.typelevel.otel4s.trace.Tracer
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 trait Work[F[_]] {
   def doWork: F[Unit]
@@ -136,14 +136,12 @@ object TracingExample extends IOApp.Simple {
     OtelJava
       .autoConfigured[IO]()
       .evalMap { otel4s =>
-        otel4s.tracerProvider.get("com.service.runtime")
-          .flatMap { implicit tracer: Tracer[IO] =>
-            for {
-              meter <- otel4s.meterProvider.get("com.service.runtime")
-              histogram <- meter.histogram[Double]("work.execution.duration").create
-              _ <- Work[IO](histogram).doWork
-            } yield ()
-          }
+        for {
+          given Tracer[IO] <- otel4s.tracerProvider.get("com.service.runtime")
+          meter <- otel4s.meterProvider.get("com.service.runtime")
+          histogram <- meter.histogram[Double]("work.execution.duration").create
+          _ <- Work[IO](histogram).doWork
+        } yield ()
       }
       .use_
   }

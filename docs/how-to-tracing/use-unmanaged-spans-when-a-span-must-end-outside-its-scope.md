@@ -49,7 +49,8 @@ object Main extends IOApp.Simple {
 }
 ```
 
-This keeps `message.receive` open until the later acknowledgment path finishes.
+This keeps `message.receive` open until the acknowledgment finishes, with `message.ack` as its child.
+To update `message.receive`, use the `span` handle directly.
 
 Span structure:
 
@@ -89,13 +90,19 @@ def ended[F[_]: Monad: Tracer]: F[Unit] =
   }
 ```
 
-In callback-based code, `guarantee(span.end)` is usually the safest option because it closes the span on both success
-and failure.
+In callback code, `guarantee(span.end)` ends the span on success, failure, or cancellation.
+`startUnmanaged` does not apply the builder's finalization strategy, so report errors or cancellation yourself
+if needed. To choose the end time, call `span.end(timestamp)` with a `FiniteDuration` since the Unix epoch.
 
-## 3. Re-enter the unmanaged span scope for child spans
+## 3. Create children of the unmanaged span
 
 `startUnmanaged` does not make the returned span current automatically for later work.
-Use `childScope(span.context)` around the code that should inherit it.
+Use `childScope(span.context)` around code that should create child spans or propagate its trace context.
+
+A `SpanContext` contains trace identifiers and metadata, not the recording span. On the Java backend, `childScope`
+uses a non-recording wrapper. Child spans and trace headers have the right IDs, but attributes, events, and status
+updates through `currentSpanOrThrow` or `currentSpanOrNoop` do not reach the original span. Use the unmanaged span
+handle for those updates.
 
 Without `childScope`, the later span attaches to the current parent instead of the unmanaged span:
 
@@ -153,6 +160,33 @@ gantt
 
 For more background on how otel4s picks a parent span and what `childScope` changes, see
 [Choosing parent spans and tracing scopes](../explanations/choosing-parent-spans-and-tracing-scopes.md).
+
+## 4. Let application code update the current span
+
+If application code updates the current span, use `resource` and its `trace` function:
+
+```scala mdoc:silent:reset
+import cats.effect.IO
+import org.typelevel.otel4s.Attribute
+import org.typelevel.otel4s.trace.Tracer
+
+def recordRequest(implicit tracer: Tracer[IO]): IO[Unit] =
+  tracer.span("request").resource.use { res =>
+    res.trace {
+      tracer.currentSpanOrThrow.flatMap { current =>
+        current.addAttribute(Attribute("request.id", "123"))
+      }
+    }
+  }
+```
+
+If the span is recording, the attribute is added to `request`. The span ends when `use` finishes, so keep the
+resource open until any callbacks or response body have finished too.
+
+To keep baggage and custom context values for work that runs later, use `res.trace(contextManager.captureScope)`.
+See
+[Preserve context for deferred work](preserve-context-for-deferred-work.md) and the
+[streaming example](trace-resource-and-fs2-stream-code.md).
 
 ## What's next
 

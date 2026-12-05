@@ -85,6 +85,13 @@ sealed trait Tracer[F[_]] extends TracerMacro[F] {
   /** Creates a new tracing scope with a custom parent. A newly created non-root span will be a child of the given
     * `parent`.
     *
+    * A [[SpanContext]] contains trace identifiers and metadata, not the recording span. On the Java backend, this scope
+    * uses a non-recording wrapper: child spans and trace headers use the given context, but updates through the current
+    * span do not reach the original span.
+    *
+    * To update a span returned by [[SpanOps.startUnmanaged]], use that span directly. To make a recording span current,
+    * use [[SpanOps.resource]] and [[SpanOps.Res.trace]].
+    *
     * @example
     *   {{{
     * val tracer: Tracer[F] = ???

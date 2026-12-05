@@ -84,6 +84,11 @@ gantt
 `childScope` changes parent selection for spans created inside the block.
 `withParent` changes parent selection for one span builder only.
 
+A `SpanContext` does not contain the recording span. On the Java backend, `childScope` uses a non-recording wrapper:
+child spans and trace headers use the given context, but updates through the current span do not reach the original
+span. Update the span handle directly, or use `SpanOps.resource` and `res.trace` to make it current. See
+[Use unmanaged spans when a span must end outside its scope](../how-to-tracing/use-unmanaged-spans-when-a-span-must-end-outside-its-scope.md).
+
 ## `joinOrRoot` chooses between an extracted parent and no parent
 
 `joinOrRoot` is for external boundaries such as HTTP requests, messages, or jobs started by another process.

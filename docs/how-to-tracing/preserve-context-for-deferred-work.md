@@ -128,6 +128,12 @@ Use `Tracer.childScope(spanContext)` to change the parent while keeping the bagg
 the effect runs. See
 [Choosing parent spans and tracing scopes](../explanations/choosing-parent-spans-and-tracing-scopes.md).
 
+On the Java backend, `childScope` uses a non-recording wrapper. Capturing that scope keeps the parent context,
+but updates through the current span still do not reach the original span. If later work needs to update it,
+use `SpanOps.resource` and capture with `res.trace(contextManager.captureScope)`.
+Keep the resource open until the work finishes. See the
+[deferred stream example](trace-resource-and-fs2-stream-code.md).
+
 To pass context to another process or service, inject it into a carrier. See
 [Propagate trace context across service boundaries](propagate-trace-context-across-service-boundaries.md).
 

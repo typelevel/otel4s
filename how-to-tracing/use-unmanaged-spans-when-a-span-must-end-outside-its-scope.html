@@ -199,7 +199,8 @@ mermaid.initialize({
     <li class="level1 nav-leaf"><a href="#prerequisites">Prerequisites</a></li>
     <li class="level1 nav-leaf"><a href="#_1-start-the-span-and-keep-a-handle-to-it">1. Start the span and keep a handle to it</a></li>
     <li class="level1 nav-leaf"><a href="#_2-end-the-span-explicitly">2. End the span explicitly</a></li>
-    <li class="level1 nav-leaf"><a href="#_3-re-enter-the-unmanaged-span-scope-for-child-spans">3. Re-enter the unmanaged span scope for child spans</a></li>
+    <li class="level1 nav-leaf"><a href="#_3-create-children-of-the-unmanaged-span">3. Create children of the unmanaged span</a></li>
+    <li class="level1 nav-leaf"><a href="#_4-let-application-code-update-the-current-span">4. Let application code update the current span</a></li>
     <li class="level1 nav-leaf"><a href="#what-s-next">What&#39;s next</a></li>
   </ul>
 
@@ -254,7 +255,8 @@ mermaid.initialize({
   </span><span class="keyword">def</span><span> </span><span class="declaration-name">sendAckLater</span><span>(</span><span class="identifier">onAck</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>]): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
     </span><span class="type-name">Spawn</span><span>[</span><span class="type-name">IO</span><span>].</span><span class="identifier">start</span><span>(</span><span class="type-name">IO</span><span>.</span><span class="identifier">sleep</span><span>(</span><span class="number-literal">100</span><span>.</span><span class="identifier">millis</span><span>) &gt;&gt; </span><span class="identifier">onAck</span><span>).</span><span class="identifier">void</span><span>
 }</span></code></pre>
-        <p>This keeps <code>message.receive</code> open until the later acknowledgment path finishes.</p>
+        <p>This keeps <code>message.receive</code> open until the acknowledgment finishes, with <code>message.ack</code> as its child.
+        To update <code>message.receive</code>, use the <code>span</code> handle directly.</p>
         <p>Span structure:</p>
         <pre class="mermaid">gantt
     dateFormat HH:mm:ss
@@ -280,12 +282,17 @@ mermaid.initialize({
   </span><span class="type-name">Tracer</span><span>[</span><span class="type-name">F</span><span>].</span><span class="identifier">spanBuilder</span><span>(</span><span class="string-literal">&quot;manual-span&quot;</span><span>).</span><span class="identifier">build</span><span>.</span><span class="identifier">startUnmanaged</span><span>.</span><span class="identifier">flatMap</span><span> { </span><span class="identifier">span</span><span> =&gt;
     </span><span class="identifier">span</span><span>.</span><span class="identifier">setStatus</span><span>(</span><span class="type-name">StatusCode</span><span>.</span><span class="type-name">Ok</span><span>, </span><span class="string-literal">&quot;all good&quot;</span><span>) &gt;&gt; </span><span class="identifier">span</span><span>.</span><span class="identifier">end</span><span>
   }</span></code></pre>
-        <p>In callback-based code, <code>guarantee(span.end)</code> is usually the safest option because it closes the span on both success
-        and failure.</p>
+        <p>In callback code, <code>guarantee(span.end)</code> ends the span on success, failure, or cancellation.
+        <code>startUnmanaged</code> does not apply the builder&#39;s finalization strategy, so report errors or cancellation yourself
+        if needed. To choose the end time, call <code>span.end(timestamp)</code> with a <code>FiniteDuration</code> since the Unix epoch.</p>
         
-        <h2 id="_3-re-enter-the-unmanaged-span-scope-for-child-spans" class="section"><a class="anchor-link left" href="#_3-re-enter-the-unmanaged-span-scope-for-child-spans"><i class="icofont-laika link">&#xef71;</i></a>3. Re-enter the unmanaged span scope for child spans</h2>
+        <h2 id="_3-create-children-of-the-unmanaged-span" class="section"><a class="anchor-link left" href="#_3-create-children-of-the-unmanaged-span"><i class="icofont-laika link">&#xef71;</i></a>3. Create children of the unmanaged span</h2>
         <p><code>startUnmanaged</code> does not make the returned span current automatically for later work.
-        Use <code>childScope(span.context)</code> around the code that should inherit it.</p>
+        Use <code>childScope(span.context)</code> around code that should create child spans or propagate its trace context.</p>
+        <p>A <code>SpanContext</code> contains trace identifiers and metadata, not the recording span. On the Java backend, <code>childScope</code>
+        uses a non-recording wrapper. Child spans and trace headers have the right IDs, but attributes, events, and status
+        updates through <code>currentSpanOrThrow</code> or <code>currentSpanOrNoop</code> do not reach the original span. Use the unmanaged span
+        handle for those updates.</p>
         <p>Without <code>childScope</code>, the later span attaches to the current parent instead of the unmanaged span:</p>
         <pre class="keep-together pdf epub"><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="type-name">Monad</span><span>
 </span><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">syntax</span><span>.</span><span class="identifier">flatMap</span><span>.</span><span class="identifier">_</span><span>
@@ -326,6 +333,27 @@ mermaid.initialize({
     child-1    :done, a3, 00:00:03, 00:00:08</pre>
         <p>For more background on how otel4s picks a parent span and what <code>childScope</code> changes, see
         <a href="../explanations/choosing-parent-spans-and-tracing-scopes.html">Choosing parent spans and tracing scopes</a>.</p>
+        
+        <h2 id="_4-let-application-code-update-the-current-span" class="section"><a class="anchor-link left" href="#_4-let-application-code-update-the-current-span"><i class="icofont-laika link">&#xef71;</i></a>4. Let application code update the current span</h2>
+        <p>If application code updates the current span, use <code>resource</code> and its <code>trace</code> function:</p>
+        <pre class="keep-together pdf epub"><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.</span><span class="type-name">IO</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="type-name">Attribute</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">trace</span><span>.</span><span class="type-name">Tracer</span><span>
+
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">recordRequest</span><span>(</span><span class="keyword">implicit</span><span> </span><span class="identifier">tracer</span><span>: </span><span class="type-name">Tracer</span><span>[</span><span class="type-name">IO</span><span>]): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
+  </span><span class="identifier">tracer</span><span>.</span><span class="identifier">span</span><span>(</span><span class="string-literal">&quot;request&quot;</span><span>).</span><span class="identifier">resource</span><span>.</span><span class="identifier">use</span><span> { </span><span class="identifier">res</span><span> =&gt;
+    </span><span class="identifier">res</span><span>.</span><span class="identifier">trace</span><span> {
+      </span><span class="identifier">tracer</span><span>.</span><span class="identifier">currentSpanOrThrow</span><span>.</span><span class="identifier">flatMap</span><span> { </span><span class="identifier">current</span><span> =&gt;
+        </span><span class="identifier">current</span><span>.</span><span class="identifier">addAttribute</span><span>(</span><span class="type-name">Attribute</span><span>(</span><span class="string-literal">&quot;request.id&quot;</span><span>, </span><span class="string-literal">&quot;123&quot;</span><span>))
+      }
+    }
+  }</span></code></pre>
+        <p>If the span is recording, the attribute is added to <code>request</code>. The span ends when <code>use</code> finishes, so keep the
+        resource open until any callbacks or response body have finished too.</p>
+        <p>To keep baggage and custom context values for work that runs later, use <code>res.trace(contextManager.captureScope)</code>.
+        See
+        <a href="preserve-context-for-deferred-work.html">Preserve context for deferred work</a> and the
+        <a href="trace-resource-and-fs2-stream-code.html">streaming example</a>.</p>
         
         <h2 id="what-s-next" class="section"><a class="anchor-link left" href="#what-s-next"><i class="icofont-laika link">&#xef71;</i></a>What&#39;s next</h2>
         <ul>

@@ -618,7 +618,9 @@
         <p><code>use</code>, <code>surround</code>, and <code>resource</code> use the builder&#39;s finalization strategy. The default strategy records errors and
         cancellation on abnormal termination.</p>
         <p><code>startUnmanaged</code> does not make the returned span current. Use <code>Tracer[F].childScope(span.context)</code> when later work
-        should create children of it.</p>
+        should create children of it or propagate its trace context. On the Java backend, this uses a non-recording wrapper:
+        updates through the current span do not reach the original span. Update the span handle directly, or use <code>resource</code>
+        and <code>res.trace</code> if application code needs to update the current span.</p>
         
         <h3 id="spanops-res-f" class="section"><a class="anchor-link left" href="#spanops-res-f"><i class="icofont-laika link">&#xef71;</i></a><code>SpanOps.Res[F]</code></h3>
         <p><code>resource</code> returns a managed <code>SpanOps.Res[F]</code> with these members:</p>
@@ -644,6 +646,10 @@
             </tr>
           </tbody>
         </table>
+        <p><code>res.trace</code> makes the span current and restores the previous context afterward. The span ends when the resource is
+        released. To keep baggage and custom context values for later work, use <code>res.trace(contextManager.captureScope)</code>
+        and keep the resource open until that work finishes. See
+        <a href="../how-to-tracing/preserve-context-for-deferred-work.html">Preserve context for deferred work</a>.</p>
         <p>The body of <code>Resource.use</code> does not automatically run in the managed span&#39;s scope. Apply <code>trace</code> to effects that should
         run in that scope. See <a href="../how-to-tracing/trace-resource-and-fs2-stream-code.html">Trace Resource and fs2.Stream code</a>
         for the complete workflow.</p>

@@ -202,18 +202,19 @@
         <a href="../how-to-jvm-setup/set-up-otel4s-in-a-jvm-application.html">Set up otel4s in a JVM application</a>.</p>
         
         <h2 id="get-the-context-manager" class="section"><a class="anchor-link left" href="#get-the-context-manager"><i class="icofont-laika link">&#xef71;</i></a>Get the context manager</h2>
-        <p><code>Otel4s</code> exposes the context manager used by its telemetry components. Pass that value to code that needs to preserve
-        context:</p>
+        <p><code>Otel4s</code> exposes the context manager used by its telemetry components. Put it in implicit scope for code that needs
+        to preserve context:</p>
         <pre class="keep-together pdf epub"><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.</span><span class="type-name">IO</span><span>
 </span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">context</span><span>.</span><span class="type-name">ContextManager</span><span>
 </span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">oteljava</span><span>.</span><span class="type-name">OtelJava</span><span>
 
-</span><span class="keyword">def</span><span> </span><span class="declaration-name">deferredWork</span><span>(</span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>]): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">deferredWork</span><span>(</span><span class="keyword">implicit</span><span> </span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>]): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
   </span><span class="identifier">contextManager</span><span>.</span><span class="identifier">current</span><span>.</span><span class="identifier">map</span><span>(</span><span class="identifier">_</span><span> =&gt; ())
 
 </span><span class="keyword">val</span><span> </span><span class="identifier">program</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
   </span><span class="type-name">OtelJava</span><span>.</span><span class="identifier">autoConfigured</span><span>[</span><span class="type-name">IO</span><span>]().</span><span class="identifier">use</span><span> { </span><span class="identifier">otel4s</span><span> =&gt;
-    </span><span class="identifier">deferredWork</span><span>(</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">contextManager</span><span>)
+    </span><span class="keyword">implicit</span><span> </span><span class="keyword">val</span><span> </span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>] = </span><span class="identifier">otel4s</span><span>.</span><span class="identifier">contextManager</span><span>
+    </span><span class="identifier">deferredWork</span><span>
   }</span></code></pre>
         <p>Code that only needs to capture or restore context can accept <code>ContextManager[F]</code>.</p>
         <p>OtelJava also provides <code>contextManager</code> on <code>Traces</code>, <code>TracesTestkit</code>, <code>MetricsTestkit</code>, and <code>LogsTestkit</code>.
@@ -250,8 +251,8 @@
         <h2 id="capture-a-scope-before-deferring-an-effect" class="section"><a class="anchor-link left" href="#capture-a-scope-before-deferring-an-effect"><i class="icofont-laika link">&#xef71;</i></a>Capture a scope before deferring an effect</h2>
         <p>Run <code>captureScope</code> in the context you want to preserve. It returns an <code>F ~&gt; F</code> that restores that context around
         effects run later:</p>
-        <pre class="keep-together pdf epub"><code class="nohighlight"><span class="keyword">def</span><span> </span><span class="declaration-name">prepare</span><span>[</span><span class="type-name">A</span><span>](</span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>])(
-    </span><span class="identifier">effect</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">A</span><span>]
+        <pre class="keep-together pdf epub"><code class="nohighlight"><span class="keyword">def</span><span> </span><span class="declaration-name">prepare</span><span>[</span><span class="type-name">A</span><span>](</span><span class="identifier">effect</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">A</span><span>])(
+    </span><span class="keyword">implicit</span><span> </span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>]
 ): </span><span class="type-name">IO</span><span>[</span><span class="type-name">IO</span><span>[</span><span class="type-name">A</span><span>]] =
   </span><span class="identifier">contextManager</span><span>.</span><span class="identifier">captureScope</span><span>.</span><span class="identifier">map</span><span> { </span><span class="identifier">restore</span><span> =&gt;
     </span><span class="identifier">restore</span><span>(</span><span class="identifier">effect</span><span>)
@@ -265,15 +266,15 @@
         <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.</span><span class="type-name">Resource</span><span>
 </span><span class="keyword">import</span><span> </span><span class="identifier">fs2</span><span>.</span><span class="type-name">Stream</span><span>
 
-</span><span class="keyword">def</span><span> </span><span class="declaration-name">prepareResource</span><span>[</span><span class="type-name">A</span><span>](</span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>])(
-    </span><span class="identifier">resource</span><span>: </span><span class="type-name">Resource</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">A</span><span>]
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">prepareResource</span><span>[</span><span class="type-name">A</span><span>](</span><span class="identifier">resource</span><span>: </span><span class="type-name">Resource</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">A</span><span>])(
+    </span><span class="keyword">implicit</span><span> </span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>]
 ): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Resource</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">A</span><span>]] =
   </span><span class="identifier">contextManager</span><span>.</span><span class="identifier">captureScope</span><span>.</span><span class="identifier">map</span><span> { </span><span class="identifier">restore</span><span> =&gt;
     </span><span class="identifier">resource</span><span>.</span><span class="identifier">mapK</span><span>(</span><span class="identifier">restore</span><span>)
   }
 
-</span><span class="keyword">def</span><span> </span><span class="declaration-name">prepareStream</span><span>[</span><span class="type-name">A</span><span>](</span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>])(
-    </span><span class="identifier">stream</span><span>: </span><span class="type-name">Stream</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">A</span><span>]
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">prepareStream</span><span>[</span><span class="type-name">A</span><span>](</span><span class="identifier">stream</span><span>: </span><span class="type-name">Stream</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">A</span><span>])(
+    </span><span class="keyword">implicit</span><span> </span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>]
 ): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Stream</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">A</span><span>]] =
   </span><span class="identifier">contextManager</span><span>.</span><span class="identifier">captureScope</span><span>.</span><span class="identifier">map</span><span> { </span><span class="identifier">restore</span><span> =&gt;
     </span><span class="identifier">stream</span><span>.</span><span class="identifier">translate</span><span>(</span><span class="identifier">restore</span><span>)
@@ -292,6 +293,11 @@
         <p>Use <code>Tracer.childScope(spanContext)</code> to change the parent while keeping the baggage and custom values current when
         the effect runs. See
         <a href="../explanations/choosing-parent-spans-and-tracing-scopes.html">Choosing parent spans and tracing scopes</a>.</p>
+        <p>On the Java backend, <code>childScope</code> uses a non-recording wrapper. Capturing that scope keeps the parent context,
+        but updates through the current span still do not reach the original span. If later work needs to update it,
+        use <code>SpanOps.resource</code> and capture with <code>res.trace(contextManager.captureScope)</code>.
+        Keep the resource open until the work finishes. See the
+        <a href="trace-resource-and-fs2-stream-code.html">deferred stream example</a>.</p>
         <p>To pass context to another process or service, inject it into a carrier. See
         <a href="propagate-trace-context-across-service-boundaries.html">Propagate trace context across service boundaries</a>.</p>
         

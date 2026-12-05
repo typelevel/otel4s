@@ -200,6 +200,7 @@ mermaid.initialize({
     <li class="level1 nav-leaf"><a href="#_1-re-enter-the-span-inside-resource-use">1. Re-enter the span inside <code>Resource#use</code></a></li>
     <li class="level1 nav-leaf"><a href="#_2-keep-acquire-use-and-release-under-one-parent-span">2. Keep acquire, use, and release under one parent span</a></li>
     <li class="level1 nav-leaf"><a href="#_3-re-enter-the-span-scope-for-a-stream-branch">3. Re-enter the span scope for a stream branch</a></li>
+    <li class="level1 nav-leaf"><a href="#_4-keep-the-request-context-while-streaming-a-response">4. Keep the request context while streaming a response</a></li>
     <li class="level1 nav-leaf"><a href="#what-s-next">What&#39;s next</a></li>
   </ul>
 
@@ -324,6 +325,30 @@ mermaid.initialize({
     section Spans
     root-span  :done, a1, 00:00:00, 00:00:10
     inner-span :done, a2, 00:00:02, 00:00:08</pre>
+        
+        <h2 id="_4-keep-the-request-context-while-streaming-a-response" class="section"><a class="anchor-link left" href="#_4-keep-the-request-context-while-streaming-a-response"><i class="icofont-laika link">&#xef71;</i></a>4. Keep the request context while streaming a response</h2>
+        <p>A response body may run later in a different context. Capture the request&#39;s span, baggage, and custom context
+        values while the span is current:</p>
+        <pre class="keep-together pdf epub"><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.{</span><span class="type-name">IO</span><span>, </span><span class="type-name">Resource</span><span>}
+</span><span class="keyword">import</span><span> </span><span class="identifier">fs2</span><span>.</span><span class="type-name">Stream</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">context</span><span>.</span><span class="type-name">ContextManager</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">trace</span><span>.</span><span class="type-name">Tracer</span><span>
+
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">responseBody</span><span>(</span><span class="identifier">body</span><span>: </span><span class="type-name">Stream</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Byte</span><span>])(
+    </span><span class="keyword">implicit</span><span> </span><span class="identifier">tracer</span><span>: </span><span class="type-name">Tracer</span><span>[</span><span class="type-name">IO</span><span>], </span><span class="identifier">contextManager</span><span>: </span><span class="type-name">ContextManager</span><span>[</span><span class="type-name">IO</span><span>]
+): </span><span class="type-name">Resource</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Stream</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Byte</span><span>]] =
+  </span><span class="keyword">for</span><span> {
+    </span><span class="identifier">res</span><span> &lt;- </span><span class="identifier">tracer</span><span>.</span><span class="identifier">span</span><span>(</span><span class="string-literal">&quot;response&quot;</span><span>).</span><span class="identifier">resource</span><span>
+    </span><span class="identifier">restore</span><span> &lt;- </span><span class="type-name">Resource</span><span>.</span><span class="identifier">eval</span><span>(</span><span class="identifier">res</span><span>.</span><span class="identifier">trace</span><span>(</span><span class="identifier">contextManager</span><span>.</span><span class="identifier">captureScope</span><span>))
+  } </span><span class="keyword">yield</span><span> </span><span class="identifier">body</span><span>.</span><span class="identifier">translate</span><span>(</span><span class="identifier">restore</span><span>)</span></code></pre>
+        <p>Acquire this resource in the request context, with the context manager from the same <code>Otel4s</code> instance as the
+        tracer. Keep it open until the body finishes, for example with
+        <code>responseBody(body).use(_.compile.drain)</code>. In a server integration, release it when the response
+        finishes.</p>
+        <p><code>res.trace</code> makes the recording span current; <code>captureScope</code> also keeps the request&#39;s baggage and custom values.
+        The consumer&#39;s context is restored after each scoped effect, including failure or cancellation.
+        Releasing the resource ends the span, even if you still have the captured context.</p>
+        <p>See <a href="preserve-context-for-deferred-work.html">Preserve context for deferred work</a> for effects and resources.</p>
         
         <h2 id="what-s-next" class="section"><a class="anchor-link left" href="#what-s-next"><i class="icofont-laika link">&#xef71;</i></a>What&#39;s next</h2>
         <ul>

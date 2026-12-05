@@ -274,6 +274,10 @@ mermaid.initialize({
     span-3 :done, a3, 00:00:05, 00:00:08</pre>
         <p><code>childScope</code> changes parent selection for spans created inside the block.
         <code>withParent</code> changes parent selection for one span builder only.</p>
+        <p>A <code>SpanContext</code> does not contain the recording span. On the Java backend, <code>childScope</code> uses a non-recording wrapper:
+        child spans and trace headers use the given context, but updates through the current span do not reach the original
+        span. Update the span handle directly, or use <code>SpanOps.resource</code> and <code>res.trace</code> to make it current. See
+        <a href="../how-to-tracing/use-unmanaged-spans-when-a-span-must-end-outside-its-scope.html">Use unmanaged spans when a span must end outside its scope</a>.</p>
         
         <h2 id="joinorroot-chooses-between-an-extracted-parent-and-no-parent" class="section"><a class="anchor-link left" href="#joinorroot-chooses-between-an-extracted-parent-and-no-parent"><i class="icofont-laika link">&#xef71;</i></a><code>joinOrRoot</code> chooses between an extracted parent and no parent</h2>
         <p><code>joinOrRoot</code> is for external boundaries such as HTTP requests, messages, or jobs started by another process.</p>

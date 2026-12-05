@@ -197,6 +197,7 @@ mermaid.initialize({
 
   <ul class="nav-list">
     <li class="level1 nav-leaf"><a href="#resource-scopes-are-not-re-entered-automatically">Resource scopes are not re-entered automatically</a></li>
+    <li class="level1 nav-leaf"><a href="#keep-the-full-context-for-work-that-runs-later">Keep the full context for work that runs later</a></li>
     <li class="level1 nav-leaf"><a href="#mapk-trace-and-res-trace-cover-different-parts-of-a-resource"><code>mapK(trace)</code> and <code>res.trace(...)</code> cover different parts of a resource</a></li>
     <li class="level1 nav-leaf"><a href="#another-resource-pattern-one-lifecycle-span-for-startup-run-and-shutdown">Another resource pattern: one lifecycle span for startup, run, and shutdown</a></li>
     <li class="level1 nav-leaf"><a href="#translate-trace-re-enters-a-captured-span-for-a-sub-stream"><code>translate(trace)</code> re-enters a captured span for a sub-stream</a></li>
@@ -244,6 +245,17 @@ mermaid.initialize({
 </span><span>      </span><span class="identifier">trace</span><span>(</span><span class="type-name">Tracer</span><span>[</span><span class="type-name">F</span><span>].</span><span class="identifier">currentSpanContext</span><span>) </span><span class="comment">// returns `Some(SpanContext{traceId=&quot;...&quot;, ...})`
 </span><span>    }
     .</span><span class="identifier">void</span></code></pre>
+        
+        <h2 id="keep-the-full-context-for-work-that-runs-later" class="section"><a class="anchor-link left" href="#keep-the-full-context-for-work-that-runs-later"><i class="icofont-laika link">&#xef71;</i></a>Keep the full context for work that runs later</h2>
+        <p><code>res.trace</code> makes the span current. If it is recording, attributes, events, and status updates through the current
+        span are recorded on it. <code>childScope(res.span.context)</code> sets the parent for new spans, but does not guarantee
+        that updates reach the original span.</p>
+        <p>How <code>trace</code> handles baggage and custom context values varies by backend. It may keep them from resource acquisition
+        or use those present when the effect runs. To keep the producer&#39;s full context, run
+        <code>res.trace(contextManager.captureScope)</code> there and use the returned function around later effects.
+        The consumer&#39;s context is restored afterward.</p>
+        <p>Keep the resource open until the work finishes; capturing context does not keep the span open. See the
+        <a href="../how-to-tracing/trace-resource-and-fs2-stream-code.html">deferred stream example</a>.</p>
         
         <h2 id="mapk-trace-and-res-trace-cover-different-parts-of-a-resource" class="section"><a class="anchor-link left" href="#mapk-trace-and-res-trace-cover-different-parts-of-a-resource"><i class="icofont-laika link">&#xef71;</i></a><code>mapK(trace)</code> and <code>res.trace(...)</code> cover different parts of a resource</h2>
         <p>If a resource has traced acquire and release steps, <code>mapK(trace)</code> runs those steps under the captured parent span.

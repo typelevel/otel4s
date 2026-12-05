@@ -41,15 +41,15 @@ building the record so disabled OpenTelemetry pipelines avoid attribute and stac
 
 ```scala mdoc:silent
 import cats.Monad
-import cats.syntax.all._
+import cats.syntax.all.*
 import org.typelevel.otel4s.{AnyValue, Attribute, Attributes}
 import org.typelevel.otel4s.logs.{LogRecordBuilder, LoggerProvider, Severity}
-import org.typelevel.otel4s.logs.{Logger => OtelLogger}
+import org.typelevel.otel4s.logs.Logger as OtelLogger
 import org.typelevel.otel4s.semconv.attributes.CodeAttributes
-import scribe._
+import scribe.*
 
-import scala.concurrent.duration._
-import scala.util.chaining._
+import scala.concurrent.duration.*
+import scala.util.chaining.*
 
 final class ScribeLoggerSupport[F[_]: Monad, Ctx](
     provider: LoggerProvider[F, Ctx]

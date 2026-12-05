@@ -61,7 +61,7 @@ import io.opentelemetry.sdk.metrics.data.MetricData
 import org.typelevel.otel4s.oteljava.testkit.metrics.{MetricExpectation, MetricExpectations}
 
 def assertMetrics(metrics: List[MetricData], expected: MetricExpectation*): IO[Unit] =
-  MetricExpectations.checkAll(metrics, expected: _*) match {
+  MetricExpectations.checkAll(metrics, expected*) match {
     case Right(_) =>
       IO.unit
     case Left(mismatches) =>

@@ -79,12 +79,12 @@ $ docker run --name jaeger \
 import cats.effect.{Async, IO, IOApp, Resource}
 import cats.effect.std.Console
 import cats.effect.std.Random
-import cats.syntax.all._
+import cats.syntax.all.*
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.trace.Tracer
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 trait Work[F[_]] {
   def doWork: F[Unit]
@@ -123,7 +123,7 @@ object TracingExample extends IOApp.Simple {
 
   def run: IO[Unit] =
     tracer
-      .evalMap { implicit tracer: Tracer[IO] =>
+      .evalMap { case given Tracer[IO] =>
         Work[IO].doWork
       }
       .use_

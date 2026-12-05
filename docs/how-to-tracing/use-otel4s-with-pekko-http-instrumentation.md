@@ -57,15 +57,15 @@ import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.oteljava.context.Context
 import org.typelevel.otel4s.trace.Tracer
 
-def program(implicit tracer: Tracer[IO], local: Local[IO, Context]): IO[Unit] = {
-  val _ = (tracer, local)
+def program(using Tracer[IO], Local[IO, Context]): IO[Unit] = {
+  val _ = (Tracer[IO], Local[IO, Context])
   IO.unit
 }
 
 val run: IO[Unit] =
   OtelJava.global[IO].flatMap { otel4s =>
     import otel4s.localContext
-    otel4s.tracerProvider.get("com.example").flatMap { implicit tracer =>
+    otel4s.tracerProvider.get("com.example").flatMap { case given Tracer[IO] =>
       program
     }
   }
@@ -79,19 +79,19 @@ Capture `JContext.current()` at that boundary and use it as the current otel4s c
 ```scala mdoc:silent
 import cats.effect.Async
 import cats.effect.std.Random
-import cats.effect.syntax.temporal._
+import cats.effect.syntax.temporal.*
 import cats.effect.unsafe.implicits.global
-import cats.syntax.all._
-import io.opentelemetry.context.{Context => JContext}
+import cats.syntax.all.*
+import io.opentelemetry.context.Context as JContext
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import org.apache.pekko.http.scaladsl.model.StatusCodes.OK
-import org.apache.pekko.http.scaladsl.server.Directives._
+import org.apache.pekko.http.scaladsl.server.Directives.*
 import org.apache.pekko.http.scaladsl.server.Route
 import org.typelevel.otel4s.Attribute
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
-def route(implicit tracer: Tracer[IO], local: Local[IO, Context]): Route =
+def route(using Tracer[IO], Local[IO, Context]): Route =
   path("gen-random-name") {
     get {
       complete {
@@ -101,10 +101,7 @@ def route(implicit tracer: Tracer[IO], local: Local[IO, Context]): Route =
   }
 
 @WithSpan("generate-random-name")
-def generateRandomName(length: Int)(implicit
-    tracer: Tracer[IO],
-    local: Local[IO, Context]
-): String =
+def generateRandomName(length: Int)(using Tracer[IO], Local[IO, Context]): String =
   withJContext(JContext.current())(generate[IO](length)).unsafeRunSync()
 
 def generate[F[_]: Async: Tracer](length: Int): F[String] =
@@ -116,7 +113,7 @@ def generate[F[_]: Async: Tracer](length: Int): F[String] =
     } yield chars.mkString
   }
 
-def withJContext[F[_], A](ctx: JContext)(fa: F[A])(implicit
+def withJContext[F[_], A](ctx: JContext)(fa: F[A])(using
     local: Local[F, Context]
 ): F[A] =
   Local[F, Context].scope(fa)(Context.wrap(ctx))
@@ -139,14 +136,14 @@ For the other direction, activate the current otel4s context before starting a J
 
 ```scala mdoc:silent
 import cats.effect.Sync
-import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.actor.ClassicActorSystemProvider
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model.HttpRequest
 import org.apache.pekko.util.ByteString
 
-import scala.concurrent.Future
+import scala.concurrent.{ExecutionContext, Future}
 
-def useJContext[F[_]: Sync, A](use: JContext => A)(implicit
+def useJContext[F[_]: Sync, A](use: JContext => A)(using
     local: Local[F, Context]
 ): F[A] =
   Sync[F].flatMap(Local[F, Context].ask) { ctx =>
@@ -158,12 +155,14 @@ def useJContext[F[_]: Sync, A](use: JContext => A)(implicit
     }
   }
 
-def resolveIP[F[_]: Async: Tracer](implicit
+def resolveIP[F[_]: Async: Tracer](using
     local: Local[F, Context],
-    actorSystem: ActorSystem
+    actorSystem: ClassicActorSystemProvider
 ): F[String] =
   Tracer[F].span("resolve-ip").surround {
-    Async[F].flatMap(Async[F].executionContext) { implicit ec =>
+    Async[F].flatMap(Async[F].executionContext) { ec =>
+      given ExecutionContext = ec
+
       Async[F].fromFuture {
         useJContext[F, Future[String]] { _ =>
           for {

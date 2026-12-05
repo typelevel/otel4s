@@ -33,7 +33,7 @@ Create one tracer for the service's instrumentation scope and pass it directly t
 import cats.effect.IO
 import org.typelevel.otel4s.trace.Tracer
 
-final class Service(implicit tracer: Tracer[IO]) {
+final class Service(using Tracer[IO]) {
   def handleRequest: IO[Unit] =
     Tracer[IO].span("service.request").surround {
       Tracer[IO].span("service.fetch").surround(IO.unit)
@@ -78,7 +78,7 @@ def test: IO[Unit] =
   TracesTestkit.inMemory[IO]().use { testkit =>
     for {
       tracer <- testkit.tracerProvider.get("service")
-      service = new Service()(tracer)
+      service = new Service(using tracer)
       _ <- service.handleRequest
       spans <- testkit.finishedSpans
       _ <- assertTraces(

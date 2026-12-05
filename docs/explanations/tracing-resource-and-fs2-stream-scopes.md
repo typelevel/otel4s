@@ -13,8 +13,8 @@ A `Resource#use` body does not automatically run with that span as current.
 See [issue #194](https://github.com/typelevel/otel4s/issues/194) for background.
 
 ```scala mdoc:silent
-import cats.effect._
-import cats.syntax.functor._
+import cats.effect.*
+import cats.syntax.functor.*
 import org.typelevel.otel4s.trace.{SpanOps, Tracer}
 
 def withResourceWithoutTrace[F[_]: Async: Tracer]: F[Unit] =
@@ -62,7 +62,7 @@ If a resource has traced acquire and release steps, `mapK(trace)` runs those ste
 To keep the effect passed to `.use` under that same parent span, wrap that effect in `res.trace(...)` too.
 
 ```scala mdoc:silent:reset
-import cats.effect._
+import cats.effect.*
 import org.typelevel.otel4s.trace.Tracer
 
 class Connection[F[_]: Tracer] {

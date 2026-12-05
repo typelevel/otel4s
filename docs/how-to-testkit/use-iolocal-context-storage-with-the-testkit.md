@@ -50,7 +50,7 @@ import org.typelevel.otel4s.oteljava.testkit.OtelJavaTestkit
 import org.typelevel.otel4s.oteljava.testkit.context.IOLocalTestContextStorage
 
 def test: IO[Unit] = {
-  implicit val localContextProvider: LocalContextProvider[IO] =
+  given localContextProvider: LocalContextProvider[IO] =
     IOLocalTestContextStorage.localProvider[IO]
 
   OtelJavaTestkit.inMemory[IO]().use { testkit =>

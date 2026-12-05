@@ -57,6 +57,7 @@ Use `TracerProvider[F].get` when the tracer does not need a version or schema UR
 ```scala mdoc:reset:silent
 import cats.effect.IO
 import org.typelevel.otel4s.oteljava.OtelJava
+import org.typelevel.otel4s.trace.Tracer
 
 val program: IO[Unit] =
   OtelJava.autoConfigured[IO]().use { otel4s =>
@@ -64,7 +65,9 @@ val program: IO[Unit] =
       .tracer("com.example.checkout")
       .withVersion("1.0.0")
       .get
-      .flatMap(_.span("checkout").use_)
+      .flatMap { case given Tracer[IO] =>
+        Tracer[IO].span("checkout").use_
+      }
   }
 ```
 

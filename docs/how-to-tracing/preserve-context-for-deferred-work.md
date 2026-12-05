@@ -10,20 +10,21 @@ This guide assumes that you already have an `Otel4s` instance. For a complete JV
 
 ## Get the context manager
 
-`Otel4s` exposes the context manager used by its telemetry components. Pass that value to code that needs to preserve
-context:
+`Otel4s` exposes the context manager used by its telemetry components. Put it in implicit scope for code that needs
+to preserve context:
 
 ```scala mdoc:reset:silent
 import cats.effect.IO
 import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.oteljava.OtelJava
 
-def deferredWork(contextManager: ContextManager[IO]): IO[Unit] =
+def deferredWork(implicit contextManager: ContextManager[IO]): IO[Unit] =
   contextManager.current.map(_ => ())
 
 val program: IO[Unit] =
   OtelJava.autoConfigured[IO]().use { otel4s =>
-    deferredWork(otel4s.contextManager)
+    implicit val contextManager: ContextManager[IO] = otel4s.contextManager
+    deferredWork
   }
 ```
 
@@ -72,8 +73,8 @@ Run `captureScope` in the context you want to preserve. It returns an `F ~> F` t
 effects run later:
 
 ```scala mdoc:silent
-def prepare[A](contextManager: ContextManager[IO])(
-    effect: IO[A]
+def prepare[A](effect: IO[A])(
+    implicit contextManager: ContextManager[IO]
 ): IO[IO[A]] =
   contextManager.captureScope.map { restore =>
     restore(effect)
@@ -93,15 +94,15 @@ Apply the captured scope with `Resource#mapK` or `Stream#translate`:
 import cats.effect.Resource
 import fs2.Stream
 
-def prepareResource[A](contextManager: ContextManager[IO])(
-    resource: Resource[IO, A]
+def prepareResource[A](resource: Resource[IO, A])(
+    implicit contextManager: ContextManager[IO]
 ): IO[Resource[IO, A]] =
   contextManager.captureScope.map { restore =>
     resource.mapK(restore)
   }
 
-def prepareStream[A](contextManager: ContextManager[IO])(
-    stream: Stream[IO, A]
+def prepareStream[A](stream: Stream[IO, A])(
+    implicit contextManager: ContextManager[IO]
 ): IO[Stream[IO, A]] =
   contextManager.captureScope.map { restore =>
     stream.translate(restore)

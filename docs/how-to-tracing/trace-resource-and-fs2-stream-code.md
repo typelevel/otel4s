@@ -147,6 +147,37 @@ gantt
     inner-span :done, a2, 00:00:02, 00:00:08
 ```
 
+## 4. Keep the request context while streaming a response
+
+A response body may run later in a different context. Capture the request's span, baggage, and custom context
+values while the span is current:
+
+```scala mdoc:silent:reset
+import cats.effect.{IO, Resource}
+import fs2.Stream
+import org.typelevel.otel4s.context.ContextManager
+import org.typelevel.otel4s.trace.Tracer
+
+def responseBody(body: Stream[IO, Byte])(
+    implicit tracer: Tracer[IO], contextManager: ContextManager[IO]
+): Resource[IO, Stream[IO, Byte]] =
+  for {
+    res <- tracer.span("response").resource
+    restore <- Resource.eval(res.trace(contextManager.captureScope))
+  } yield body.translate(restore)
+```
+
+Acquire this resource in the request context, with the context manager from the same `Otel4s` instance as the
+tracer. Keep it open until the body finishes, for example with
+`responseBody(body).use(_.compile.drain)`. In a server integration, release it when the response
+finishes.
+
+`res.trace` makes the recording span current; `captureScope` also keeps the request's baggage and custom values.
+The consumer's context is restored after each scoped effect, including failure or cancellation.
+Releasing the resource ends the span, even if you still have the captured context.
+
+See [Preserve context for deferred work](preserve-context-for-deferred-work.md) for effects and resources.
+
 ## What's next
 
 - Keep a span open until later code finishes the work:

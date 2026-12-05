@@ -60,7 +60,7 @@ sealed trait SpanOps[F[_]] {
     *   }
     * }
     *   }}}
-    *   you must use `Tracer[F].childScope` to explicitly enable automated propagation:
+    *   use `Tracer[F].childScope` to make new spans children of the unmanaged span:
     *   {{{
     * Tracer[F].span("auto").use { span =>
     *   Tracer[F].span("unmanaged").startUnmanaged.flatMap { unmanagedSpan =>
@@ -70,6 +70,13 @@ sealed trait SpanOps[F[_]] {
     *   }
     * }
     *   }}}
+    *
+    * On the Java backend, `childScope` uses a non-recording wrapper. To update the unmanaged span, use the returned
+    * span directly. If application code updates the current span, use [[resource]] and [[SpanOps.Res.trace]] instead,
+    * and keep the resource open until the work finishes.
+    *
+    * The builder's finalization strategy does not apply here. The caller must end the span and report errors or
+    * cancellation as needed. Use `span.end(timestamp)` to supply an explicit end time.
     *
     * @see
     *   [[use]], [[use_]], [[surround]], or [[resource]] for a managed lifecycle
@@ -268,7 +275,20 @@ object SpanOps {
     /** The managed span. */
     def span: Span[F]
 
-    /** A natural transformation that traces everything applied to it in the span.
+    /** A natural transformation that makes this span current while the supplied effect runs.
+      *
+      * If the span is recording, updates through the current span are recorded on it. The previous context is restored
+      * after success, failure, or cancellation. The span ends when its [[SpanOps.resource resource]] is released, not
+      * when the traced effect finishes.
+      *
+      * How `trace` handles the rest of the context varies by backend. To preserve baggage and custom context values for
+      * work that runs later, capture the full context while the span is current:
+      * {{{
+      * res.trace(contextManager.captureScope).map { restore =>
+      *   restore(deferredWork)
+      * }
+      * }}}
+      * Keep the resource open until that work finishes. Capturing context does not keep the span open.
       *
       * Consider the following example:
       * {{{

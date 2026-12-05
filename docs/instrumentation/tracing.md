@@ -196,7 +196,9 @@ def serverSpan(implicit tracer: Tracer[IO]): IO[Unit] =
 cancellation on abnormal termination.
 
 `startUnmanaged` does not make the returned span current. Use `Tracer[F].childScope(span.context)` when later work
-should create children of it.
+should create children of it or propagate its trace context. On the Java backend, this uses a non-recording wrapper:
+updates through the current span do not reach the original span. Update the span handle directly, or use `resource`
+and `res.trace` if application code needs to update the current span.
 
 ### `SpanOps.Res[F]`
 
@@ -207,6 +209,11 @@ should create children of it.
 | `span` | The managed `Span[F]`. |
 | `trace` | An `F ~> F` natural transformation that runs an effect in the span's scope. |
 | `liftTo[G]` | Lifts both the span and scope transformation to effect `G`. |
+
+`res.trace` makes the span current and restores the previous context afterward. The span ends when the resource is
+released. To keep baggage and custom context values for later work, use `res.trace(contextManager.captureScope)`
+and keep the resource open until that work finishes. See
+[Preserve context for deferred work](../how-to-tracing/preserve-context-for-deferred-work.md).
 
 The body of `Resource.use` does not automatically run in the managed span's scope. Apply `trace` to effects that should
 run in that scope. See [Trace Resource and fs2.Stream code](../how-to-tracing/trace-resource-and-fs2-stream-code.md)

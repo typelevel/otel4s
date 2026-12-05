@@ -42,6 +42,20 @@ def withResourceWithTrace[F[_]: Async: Tracer]: F[Unit] =
     .void
 ```
 
+## Keep the full context for work that runs later
+
+`res.trace` makes the span current. If it is recording, attributes, events, and status updates through the current
+span are recorded on it. `childScope(res.span.context)` sets the parent for new spans, but does not guarantee
+that updates reach the original span.
+
+How `trace` handles baggage and custom context values varies by backend. It may keep them from resource acquisition
+or use those present when the effect runs. To keep the producer's full context, run
+`res.trace(contextManager.captureScope)` there and use the returned function around later effects.
+The consumer's context is restored afterward.
+
+Keep the resource open until the work finishes; capturing context does not keep the span open. See the
+[deferred stream example](../how-to-tracing/trace-resource-and-fs2-stream-code.md).
+
 ## `mapK(trace)` and `res.trace(...)` cover different parts of a resource
 
 If a resource has traced acquire and release steps, `mapK(trace)` runs those steps under the captured parent span.

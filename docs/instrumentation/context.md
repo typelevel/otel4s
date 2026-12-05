@@ -23,12 +23,13 @@ import cats.effect.IO
 import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.oteljava.OtelJava
 
-def prepare[A](manager: ContextManager[IO])(effect: IO[A]): IO[IO[A]] =
+def prepare[A](effect: IO[A])(implicit manager: ContextManager[IO]): IO[IO[A]] =
   manager.captureScope.map(restore => restore(effect))
 
 val program: IO[Unit] =
   OtelJava.autoConfigured[IO]().use { otel4s =>
-    prepare(otel4s.contextManager)(IO.unit).flatten
+    implicit val manager: ContextManager[IO] = otel4s.contextManager
+    prepare(IO.unit).flatten
   }
 ```
 

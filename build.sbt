@@ -559,7 +559,9 @@ lazy val docs = project
       "PEKKO_HTTP_VERSION" -> PekkoHttpVersion,
       "PEKKO_STREAM_VERSION" -> PekkoStreamVersion,
     ),
-    tlSiteApiPackage := None,
+    tlSiteApiPackage := Some("org.typelevel.otel4s"),
+    // Scala 3 scaladoc renders the package page as `otel4s.html`, not `otel4s/index.html`
+    tlSiteApiUrl ~= (_.map(api => url(api.toString.replace("/otel4s/index.html", "/otel4s.html")))),
     tlSiteHelium ~= (_.site.internalCSS(laika.ast.Path.Root / "site.css")),
     run / fork := true,
     javaOptions += "-Dcats.effect.trackFiberContext=true",

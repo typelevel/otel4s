@@ -60,8 +60,8 @@ import scala.concurrent.duration._
   *     "org.apache.pekko"                %% "pekko-stream"                              % "2.0.0",
   *     "org.apache.pekko"                %% "pekko-http"                                % "2.0.1",
   *     "io.opentelemetry.instrumentation" % "opentelemetry-instrumentation-annotations" % "2.34.0",
-  *     "io.opentelemetry"                 % "opentelemetry-exporter-otlp"               % "1.68.0" % Runtime,
-  *     "io.opentelemetry"                 % "opentelemetry-sdk-extension-autoconfigure" % "1.68.0" % Runtime
+  *     "io.opentelemetry"                 % "opentelemetry-exporter-otlp"               % "1.69.0" % Runtime,
+  *     "io.opentelemetry"                 % "opentelemetry-sdk-extension-autoconfigure" % "1.69.0" % Runtime
   *   )
   *   run / fork := true,
   *   javaOptions += "-Dotel.java.global-autoconfigure.enabled=true",

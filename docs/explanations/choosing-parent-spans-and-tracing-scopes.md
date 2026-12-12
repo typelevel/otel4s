@@ -18,8 +18,8 @@ Otherwise, it starts a root span.
 import cats.Monad
 import cats.effect.IO
 import cats.effect.Ref
-import cats.syntax.flatMap._
-import cats.syntax.functor._
+import cats.syntax.flatMap.*
+import cats.syntax.functor.*
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.{SpanContext, Tracer}
 
@@ -47,7 +47,7 @@ If no parent is current, `find-user` becomes a root span.
 Use `childScope` when you want several spans in a block to inherit the same explicit parent.
 
 ```scala mdoc:silent
-def continueMany(parent: SpanContext)(implicit tracer: Tracer[IO]): IO[Unit] =
+def continueMany(parent: SpanContext)(using Tracer[IO]): IO[Unit] =
   Tracer[IO].childScope(parent) {
     for {
       _ <- Tracer[IO].span("step-1").use_
@@ -59,7 +59,7 @@ def continueMany(parent: SpanContext)(implicit tracer: Tracer[IO]): IO[Unit] =
 Use `withParent` when one new span should use an explicit parent without changing the scope for other spans.
 
 ```scala mdoc:silent
-def attachOneToOuter(implicit tracer: Tracer[IO]): IO[Unit] =
+def attachOneToOuter(using Tracer[IO]): IO[Unit] =
   Tracer[IO].span("span").use { outer =>
     Tracer[IO].span("span-2").use_ >>
       Tracer[IO].spanBuilder("span-3").withParent(outer.context).build.use_
@@ -98,7 +98,7 @@ It tries to extract a parent span context from a carrier:
 - if extraction fails, spans in the block start as root spans
 
 ```scala mdoc:silent
-def handleIncoming(headers: Map[String, String])(implicit tracer: Tracer[IO]): IO[Unit] =
+def handleIncoming(headers: Map[String, String])(using Tracer[IO]): IO[Unit] =
   Tracer[IO].joinOrRoot(headers) {
     Tracer[IO].span("request.handle").surround(IO.unit)
   }

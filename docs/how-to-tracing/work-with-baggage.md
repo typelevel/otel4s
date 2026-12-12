@@ -24,11 +24,11 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      implicit val baggageManager: BaggageManager[IO] = otel4s.baggageManager
+      given baggageManager: BaggageManager[IO] = otel4s.baggageManager
       program
     }
 
-  def program(implicit baggageManager: BaggageManager[IO]): IO[Unit] = {
+  def program(using baggageManager: BaggageManager[IO]): IO[Unit] = {
     val _ = baggageManager
     IO.unit
   }
@@ -42,7 +42,7 @@ object Main extends IOApp.Simple {
 ```scala mdoc:silent
 import org.typelevel.otel4s.baggage.Baggage
 
-def withRequestMetadata[A](fa: IO[A])(implicit baggageManager: BaggageManager[IO]): IO[A] =
+def withRequestMetadata[A](fa: IO[A])(using baggageManager: BaggageManager[IO]): IO[A] =
   baggageManager.scope(
     Baggage.empty
       .updated("request.id", "req-123")
@@ -53,14 +53,14 @@ def withRequestMetadata[A](fa: IO[A])(implicit baggageManager: BaggageManager[IO
 If you want to update the current baggage instead of replacing it, use `local(...)`:
 
 ```scala mdoc:silent
-def withDebugFlag[A](fa: IO[A])(implicit baggageManager: BaggageManager[IO]): IO[A] =
+def withDebugFlag[A](fa: IO[A])(using baggageManager: BaggageManager[IO]): IO[A] =
   baggageManager.local(_.updated("debug", "true"))(fa)
 ```
 
 ## 3. Read baggage values downstream
 
 ```scala mdoc:silent
-def handleRequest(implicit baggageManager: BaggageManager[IO]): IO[Unit] =
+def handleRequest(using baggageManager: BaggageManager[IO]): IO[Unit] =
   withRequestMetadata {
     for {
       current <- baggageManager.current

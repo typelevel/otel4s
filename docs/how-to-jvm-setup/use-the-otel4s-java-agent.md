@@ -103,7 +103,7 @@ import org.typelevel.otel4s.oteljava.context.IOLocalContextStorage
 import org.typelevel.otel4s.trace.TracerProvider
 
 object Main extends IOApp.Simple {
-  implicit val localProvider: LocalProvider[IO, Context] =
+  given localProvider: LocalProvider[IO, Context] =
     IOLocalContextStorage.localProvider[IO]
 
   def run: IO[Unit] =

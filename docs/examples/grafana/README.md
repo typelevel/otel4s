@@ -28,7 +28,6 @@ javaOptions += "-Dotel.exporter.otlp.endpoint=http://localhost:4317" // <6>
 
 Add directives to the `grafana.scala`:
 ```scala
-//> using scala 3.3.0
 //> using dep "org.typelevel::otel4s-oteljava:@VERSION@" // <1>
 //> using dep "io.opentelemetry:opentelemetry-exporter-otlp:@OPEN_TELEMETRY_VERSION@" // <2>
 //> using dep "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure:@OPEN_TELEMETRY_VERSION@" // <3>
@@ -84,9 +83,9 @@ and the traces to measure the latency of this API.
 ```scala mdoc:silent
 import cats.effect.{Async, IO, IOApp}
 import cats.effect.std.Random
-import cats.syntax.apply._
-import cats.syntax.flatMap._
-import cats.syntax.functor._
+import cats.syntax.apply.*
+import cats.syntax.flatMap.*
+import cats.syntax.functor.*
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.metrics.Meter
@@ -135,14 +134,11 @@ object ExampleService extends IOApp.Simple {
           otel4s.tracerProvider.get("com.service.runtime"),
           otel4s.meterProvider.get("com.service.runtime"),
           Random.scalaUtilRandom[IO]
-        ).flatMapN { case components =>
-          implicit val (tracer: Tracer[IO], meter: Meter[IO], random: Random[IO]) = 
-            components
-
+        ).flatMapN { case (given Tracer[IO], given Meter[IO], given Random[IO]) =>
           for {
             service <- ApiService[IO](
-              minLatency = 40, 
-              maxLatency = 80, 
+              minLatency = 40,
+              maxLatency = 80,
               bananaPercentage = 70
             )
             data <- service.getDataFromSomeAPI

@@ -45,12 +45,12 @@ import org.typelevel.otel4s.semconv.metrics.HttpMetrics
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO]().use { otel4s =>
-      otel4s.meterProvider.get("http-client").flatMap { implicit meter =>
+      otel4s.meterProvider.get("http-client").flatMap { case given Meter[IO] =>
         recordRequestDuration(0.125)
       }
     }
 
-  def recordRequestDuration(seconds: Double)(implicit meter: Meter[IO]): IO[Unit] =
+  def recordRequestDuration(seconds: Double)(using Meter[IO]): IO[Unit] =
     HttpMetrics.ClientRequestDuration
       .create[IO, Double](
         BucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0)

@@ -42,7 +42,7 @@ To share context, allocate one local and pass `LocalProvider.fromLocal(local)` t
 For example, these tracing and metrics testkits share a local:
 
 ```scala mdoc:silent
-import cats.syntax.all._
+import cats.syntax.all.*
 import org.typelevel.otel4s.context.LocalProvider
 import org.typelevel.otel4s.oteljava.context.Context
 import org.typelevel.otel4s.oteljava.context.LocalContextProvider
@@ -51,7 +51,7 @@ import org.typelevel.otel4s.oteljava.testkit.trace.TracesTestkit
 
 val sharedTestkits: IO[Unit] =
   LocalProvider[IO, Context].local.flatMap { local =>
-    implicit val shared: LocalContextProvider[IO] = LocalProvider.fromLocal(local)
+    given shared: LocalContextProvider[IO] = LocalProvider.fromLocal(local)
 
     (TracesTestkit.inMemory[IO](), MetricsTestkit.inMemory[IO]()).tupled.use { case (traces, metrics) =>
       for {

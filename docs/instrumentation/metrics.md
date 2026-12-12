@@ -69,7 +69,7 @@ val program: IO[Unit] =
       .meter("com.example.checkout")
       .withVersion("1.0.0")
       .get
-      .flatMap { implicit meter: Meter[IO] =>
+      .flatMap { case given Meter[IO] =>
         Meter[IO].counter[Long]("checkout.requests").create.flatMap(_.inc())
       }
   }

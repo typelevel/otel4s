@@ -20,8 +20,8 @@ span resource.
 Without `trace`, the effect inside `use` runs outside that span scope.
 
 ```scala mdoc:silent:reset
-import cats.effect._
-import cats.syntax.functor._
+import cats.effect.*
+import cats.syntax.functor.*
 import org.typelevel.otel4s.trace.{SpanOps, Tracer}
 
 def withResourceWithoutTrace[F[_]: Async: Tracer]: F[Unit] =
@@ -66,7 +66,7 @@ Use `mapK(r.trace)` so acquire and release run under the lifecycle span, and wra
 `res.trace(...)` so the main work does too.
 
 ```scala mdoc:silent:reset
-import cats.effect._
+import cats.effect.*
 import org.typelevel.otel4s.trace.Tracer
 
 class Connection[F[_]: Tracer] {

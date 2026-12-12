@@ -21,7 +21,7 @@ import org.typelevel.otel4s.oteljava.testkit.{
   InstrumentationScopeExpectation,
   TelemetryResourceExpectation
 }
-import org.typelevel.otel4s.oteljava.testkit.trace._
+import org.typelevel.otel4s.oteljava.testkit.trace.*
 ```
 
 ## `TracesTestkit`
@@ -87,7 +87,7 @@ SpanExpectation.name("app.span")
 matches any span named `app.span`, regardless of timing, attributes, events, links, scope, or resource.
 
 ```scala mdoc:silent
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 SpanExpectation
   .name("app.span")
@@ -175,7 +175,7 @@ SpanExpectation.name("db.query").kind(SpanKind.Client)
 You can assert timing and end-state directly:
 
 ```scala mdoc:silent
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 SpanExpectation
   .name("request")
@@ -311,7 +311,7 @@ Events are matched with:
 - `where(...)`
 
 ```scala mdoc:silent
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 EventExpectation.name("started")
 
@@ -483,7 +483,7 @@ def assertSpans(
     spans: List[SpanData],
     expected: SpanExpectation*
 ): Unit =
-  SpanExpectations.checkAllDistinct(spans, expected: _*) match {
+  SpanExpectations.checkAllDistinct(spans, expected*) match {
     case Right(_) =>
       ()
     case Left(mismatches) =>

@@ -20,7 +20,7 @@ import org.typelevel.otel4s.oteljava.testkit.{
   InstrumentationScopeExpectation,
   TelemetryResourceExpectation
 }
-import org.typelevel.otel4s.oteljava.testkit.metrics._
+import org.typelevel.otel4s.oteljava.testkit.metrics.*
 ```
 
 ## `MetricsTestkit`
@@ -489,7 +489,7 @@ Instead, it returns structured mismatches and a formatter.
 
 ```scala mdoc:silent
 def assertExpected(metrics: List[MetricData], expected: MetricExpectation*): Unit =
-  MetricExpectations.checkAll(metrics, expected: _*) match {
+  MetricExpectations.checkAll(metrics, expected*) match {
     case Right(_) =>
       ()
     case Left(mismatches) =>
@@ -570,7 +570,7 @@ If needed, you can override the default `Double` comparison implicitly in a test
 ```scala mdoc:silent:reset
 import org.typelevel.otel4s.oteljava.testkit.metrics.NumberComparison
 
-implicit val cmp: NumberComparison[Double] =
+given cmp: NumberComparison[Double] =
   NumberComparison.within(1e-4)
 ```
 

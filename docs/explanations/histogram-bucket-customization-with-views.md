@@ -47,7 +47,7 @@ A `View` changes how the selected instrument is aggregated.
 For histogram bucket customization, the relevant part is `Aggregation.explicitBucketHistogram(...)`.
 
 ```scala mdoc:silent
-import java.{util => ju}
+import java.util as ju
 
 import io.opentelemetry.sdk.metrics.{Aggregation, ExplicitBucketHistogramOptions, View}
 
@@ -79,7 +79,7 @@ That is why view-based customization is useful for third-party instruments:
 ## Example: registering a view with `OtelJava.autoConfigured`
 
 ```scala mdoc:silent:reset
-import java.{util => ju}
+import java.util as ju
 
 import cats.effect.{IO, IOApp}
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdkBuilder
@@ -94,13 +94,13 @@ import org.typelevel.otel4s.oteljava.OtelJava
 object Main extends IOApp.Simple {
   def run: IO[Unit] =
     OtelJava.autoConfigured[IO](configureBuilder).use { otel4s =>
-      otel4s.meterProvider.get("auth-service").flatMap { implicit meter =>
+      otel4s.meterProvider.get("auth-service").flatMap { case given Meter[IO] =>
         program
       }
     }
 
-  def program(implicit meter: Meter[IO]): IO[Unit] =
-    meter
+  def program(using Meter[IO]): IO[Unit] =
+    Meter[IO]
       .histogram[Double]("http.server.duration")
       .withUnit("s")
       .create

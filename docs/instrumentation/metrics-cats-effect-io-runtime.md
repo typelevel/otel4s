@@ -20,13 +20,13 @@ removes their callbacks.
 
 ```scala mdoc:silent
 import cats.effect.{IO, Resource}
-import cats.effect.unsafe.metrics.{IORuntimeMetrics => CatsIORuntimeMetrics}
+import cats.effect.unsafe.metrics.IORuntimeMetrics as CatsIORuntimeMetrics
 import org.typelevel.otel4s.instrumentation.ce.IORuntimeMetrics
 import org.typelevel.otel4s.metrics.MeterProvider
 
 def registerRuntimeMetrics(
     metrics: CatsIORuntimeMetrics
-)(implicit meterProvider: MeterProvider[IO]): Resource[IO, Unit] =
+)(using meterProvider: MeterProvider[IO]): Resource[IO, Unit] =
   IORuntimeMetrics.register[IO](
     metrics = metrics,
     config = IORuntimeMetrics.Config.default,
@@ -48,11 +48,11 @@ import cats.effect.unsafe.implicits.global
 import org.typelevel.otel4s.instrumentation.ce.IORuntimeMetrics
 import org.typelevel.otel4s.metrics.MeterProvider
 import org.typelevel.otel4s.oteljava.testkit.metrics.MetricsTestkit
-import IORuntimeMetrics.Config._
+import IORuntimeMetrics.Config.*
 
 def printMetrics(config: IORuntimeMetrics.Config): Unit = {
   val metrics = MetricsTestkit.inMemory[IO]().use { testkit =>
-    implicit val mp: MeterProvider[IO] = testkit.meterProvider
+    given mp: MeterProvider[IO] = testkit.meterProvider
 
     IORuntimeMetrics
       .register[IO](global.metrics, config)
@@ -280,7 +280,7 @@ Scala allows an `apply` method to be called with the companion object's name. Fo
 
 ```scala mdoc:silent
 import org.typelevel.otel4s.instrumentation.ce.IORuntimeMetrics
-import IORuntimeMetrics.Config._
+import IORuntimeMetrics.Config.*
 
 val config: IORuntimeMetrics.Config =
   IORuntimeMetrics.Config(
@@ -340,7 +340,7 @@ These types are available on the JVM and Scala Native.
 
 ```scala mdoc:silent
 import WorkStealingThreadPoolConfig.{ComputeConfig, WorkerThreadsConfig}
-import WorkerThreadsConfig._
+import WorkerThreadsConfig.*
 
 val workStealingThreadPool: WorkStealingThreadPoolConfig =
   WorkStealingThreadPoolConfig(

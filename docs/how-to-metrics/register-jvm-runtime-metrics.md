@@ -40,8 +40,8 @@ Register the producers after you create `OtelJava` and keep them active while yo
 
 ```scala mdoc:silent
 import cats.effect.{IO, IOApp, Resource, Sync}
-import cats.syntax.all._
-import io.opentelemetry.api.{OpenTelemetry => JOpenTelemetry}
+import cats.syntax.all.*
+import io.opentelemetry.api.OpenTelemetry as JOpenTelemetry
 import io.opentelemetry.instrumentation.runtimetelemetry.RuntimeTelemetry
 import org.typelevel.otel4s.oteljava.OtelJava
 

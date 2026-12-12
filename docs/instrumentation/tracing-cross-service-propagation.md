@@ -122,9 +122,9 @@ The propagator decides which carrier keys it reads and writes, and how those val
 This example carries a `platform-id` value through text-map carriers:
 
 ```scala mdoc:reset:silent
-import cats.effect._
-import org.typelevel.otel4s.context.propagation._
-import org.typelevel.otel4s.oteljava.context._
+import cats.effect.*
+import org.typelevel.otel4s.context.propagation.*
+import org.typelevel.otel4s.oteljava.context.*
 
 object PlatformIdPropagator extends TextMapPropagator[Context] {
   // the value will be stored in the Context under this key
@@ -150,9 +150,9 @@ object PlatformIdPropagator extends TextMapPropagator[Context] {
 Register the custom propagator with the OpenTelemetry Java backend:
 
 ```scala mdoc:silent
-import io.opentelemetry.context.propagation.{TextMapPropagator => JTextMapPropagator}
+import io.opentelemetry.context.propagation.TextMapPropagator as JTextMapPropagator
 import org.typelevel.otel4s.oteljava.OtelJava
-import org.typelevel.otel4s.oteljava.context.propagation.PropagatorConverters._
+import org.typelevel.otel4s.oteljava.context.propagation.PropagatorConverters.*
 
 OtelJava.autoConfigured[IO] { builder =>
   builder.addPropagatorCustomizer { (configured, _) =>

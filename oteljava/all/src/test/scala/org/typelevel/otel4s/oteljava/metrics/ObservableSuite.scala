@@ -20,6 +20,7 @@ package metrics
 
 import cats.effect.IO
 import io.opentelemetry.sdk.metrics.data.MetricData
+import io.opentelemetry.sdk.resources.{Resource => JResource}
 import munit.CatsEffectSuite
 import org.typelevel.otel4s.metrics.Measurement
 import org.typelevel.otel4s.oteljava.BuildInfo
@@ -271,6 +272,6 @@ class ObservableSuite extends CatsEffectSuite {
         Attribute("telemetry.sdk.name", "opentelemetry"),
         Attribute("telemetry.sdk.version", BuildInfo.openTelemetrySdkVersion)
       )
-      .schemaUrl(None)
+      .schemaUrl(Option(JResource.getDefault.getSchemaUrl))
 
 }

@@ -243,6 +243,9 @@ object SpanBuilder {
         def startUnmanaged: F[Span[F]] =
           Applicative[F].pure(span)
 
+        def startUnmanagedHandle: F[SpanHandle[F]] =
+          Applicative[F].pure(SpanHandle(span, FunctionK.id, (_, _) => meta.unit))
+
         def resource: Resource[F, SpanOps.Res[F]] =
           Resource.pure(SpanOps.Res(span, FunctionK.id))
 

@@ -188,6 +188,41 @@ See
 [Preserve context for deferred work](preserve-context-for-deferred-work.md) and the
 [streaming example](trace-resource-and-fs2-stream-code.md).
 
+## 5. Transfer a scoped handle to a callback
+
+Use `startUnmanagedHandle` when later work needs the recording span as its current span and completion should apply
+the builder's finalization strategy. `handle.trace` restores the previous context after each effect; it does not
+complete the span.
+
+This helper registers work to run later. The registration operation must either accept responsibility for running the
+callback or fail without retaining it:
+
+```scala mdoc:silent:reset
+import cats.effect.{IO, Resource}
+import org.typelevel.otel4s.trace.Tracer
+
+def registerTracedWork(work: IO[Unit], register: IO[Unit] => IO[Unit])(using tracer: Tracer[IO]): IO[Unit] =
+  IO.uncancelable { _ =>
+    tracer.span("deferred-work").startUnmanagedHandle.flatMap { handle =>
+      val callback = handle.trace(work).guaranteeCase { outcome =>
+        handle.complete(Resource.ExitCase.fromOutcome(outcome))
+      }
+      register(callback).onError { case error =>
+        handle.complete(Resource.ExitCase.Errored(error))
+      }
+    }
+  }
+```
+
+Acquisition and registration are masked so cancellation cannot leave an acquired handle without an owner.
+After registration succeeds, the recipient must ensure the callback runs. If it can discard accepted work, also give it
+a cleanup action that calls `handle.complete(Resource.ExitCase.Canceled)`. If neither action runs, the span remains open.
+Use the managed APIs when the work can stay within a resource scope.
+
+`complete` uses the first supplied outcome and end time; later calls do nothing and do not wait for an in-progress
+completion. To share a completion boundary with metrics, capture `IO.realTime` before recording telemetry and pass
+that value to `handle.complete(exitCase, timestamp)`.
+
 ## What's next
 
 - Work with `Resource` and `fs2.Stream` scope boundaries:

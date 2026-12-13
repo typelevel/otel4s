@@ -190,15 +190,39 @@ def serverSpan(using Tracer[IO]): IO[Unit] =
 | `use_` | `F[Unit]` | Starts and immediately ends the span. |
 | `resource` | `Resource[F, SpanOps.Res[F]]` | Manages the span and exposes its handle and scope transformation. |
 | `startUnmanaged` | `F[Span[F]]` | Starts a span that the caller must end. |
+| `startUnmanagedHandle` | `F[SpanHandle[F]]` | Starts a span with a tracing scope and explicit completion. |
 | `liftTo[G]` | `SpanOps[G]` | Lifts the operations from effect `F` to effect `G`. |
 
-`use`, `surround`, and `resource` use the builder's finalization strategy. The default strategy records errors and
+`use`, `surround`, `resource`, and `SpanHandle.complete` use the builder's finalization strategy. The default strategy records errors and
 cancellation on abnormal termination.
 
 `startUnmanaged` does not make the returned span current. Use `Tracer[F].childScope(span.context)` when later work
 should create children of it or propagate its trace context. On the Java backend, this uses a non-recording wrapper:
 updates through the current span do not reach the original span. Update the span handle directly, or use `resource`
-and `res.trace` if application code needs to update the current span.
+and `res.trace`, or `startUnmanagedHandle` and `handle.trace`, if application code needs to update the current span.
+
+### `SpanHandle[F]`
+
+`startUnmanagedHandle` returns a span whose cleanup belongs to the caller:
+
+| Member | Description |
+|--------|-------------|
+| `span` | The started `Span[F]` to annotate. |
+| `trace` | Runs an effect with the recording span current, restoring the previous context afterward. |
+| `complete(exitCase)` | Applies the builder's finalization strategy and ends the span. |
+| `complete(exitCase, timestamp)` | Completes with an explicit end time measured since the Unix epoch. |
+| `liftTo[G]` | Lifts the handle while sharing completion ownership with the original. |
+
+Starting the handle and running `trace` do not arrange automatic cleanup. The caller must complete it on success,
+failure, and cancellation, and protect acquisition until cleanup responsibility has been transferred or installed.
+Prefer `use`, `surround`, or `resource` when they fit the work's lifetime.
+
+The first call to `complete` selects the outcome and end time. Later calls do nothing, even while the first call is
+still running; they do not wait for it. Completion runs uncancelably in the span's scope. Use `complete` rather than
+`span.end` to apply the strategy and coordinate repeated completion.
+
+See [Use unmanaged spans](../how-to-tracing/use-unmanaged-spans-when-a-span-must-end-outside-its-scope.md)
+for transferring completion to a callback.
 
 ### `SpanOps.Res[F]`
 

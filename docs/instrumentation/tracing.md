@@ -310,6 +310,10 @@ The built-in strategies are:
 Custom strategies can return finalizers created with `SpanFinalizer.recordException`, `setStatus`, `addAttribute`,
 `addAttributes`, `updateName`, `addEvent`, `addLink`, or `multiple`.
 
+When managing a span's lifecycle yourself, use `finalizer.applyTo(span)` to apply its updates. Combined finalizers
+are applied in order, and disabled spans receive no updates. The caller remains responsible for ending the span,
+including when applying the updates fails.
+
 ## Related material
 
 - [Provide a no-op tracer](../how-to-tracing/provide-a-no-op-tracer.md)

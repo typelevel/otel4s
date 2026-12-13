@@ -123,6 +123,146 @@ class SpanFinalizerSuite extends CatsEffectSuite {
     assert(!SpanFinalizer.Strategy.reportAbnormal.isDefinedAt(Resource.ExitCase.Succeeded))
   }
 
+  test("strategy.onError: selects errors and passes the original exception") {
+    val error = new RuntimeException("boom")
+    val finalizer = SpanFinalizer.recordException(error)
+    var received = List.empty[Throwable]
+    val strategy = SpanFinalizer.Strategy.onError { cause =>
+      received = received :+ cause
+      finalizer
+    }
+
+    assert(strategy.isDefinedAt(Resource.ExitCase.Errored(error)))
+    assertEquals(strategy.lift(Resource.ExitCase.Succeeded), None)
+    assertEquals(strategy.lift(Resource.ExitCase.Canceled), None)
+    assertEquals(received, Nil)
+    assertEquals(strategy.lift(Resource.ExitCase.Errored(error)), Some(finalizer))
+    assertEquals(received, List(error))
+  }
+
+  test("strategy.onCancel: evaluates the finalizer only for cancellation, on each application") {
+    val finalizer = SpanFinalizer.setStatus(StatusCode.Error, "canceled")
+    var evaluations = 0
+    val strategy = SpanFinalizer.Strategy.onCancel {
+      evaluations += 1
+      finalizer
+    }
+
+    assert(strategy.isDefinedAt(Resource.ExitCase.Canceled))
+    assertEquals(strategy.lift(Resource.ExitCase.Succeeded), None)
+    assertEquals(strategy.lift(Resource.ExitCase.Errored(new RuntimeException("boom"))), None)
+    assertEquals(evaluations, 0)
+    assertEquals(strategy.lift(Resource.ExitCase.Canceled), Some(finalizer))
+    assertEquals(strategy(Resource.ExitCase.Canceled), finalizer)
+    assertEquals(evaluations, 2)
+  }
+
+  test("strategy.onSuccess: evaluates the finalizer only for success, on each application") {
+    val finalizer = SpanFinalizer.addEvent("completed")
+    var evaluations = 0
+    val strategy = SpanFinalizer.Strategy.onSuccess {
+      evaluations += 1
+      finalizer
+    }
+
+    assert(strategy.isDefinedAt(Resource.ExitCase.Succeeded))
+    assertEquals(strategy.lift(Resource.ExitCase.Canceled), None)
+    assertEquals(strategy.lift(Resource.ExitCase.Errored(new RuntimeException("boom"))), None)
+    assertEquals(evaluations, 0)
+    assertEquals(strategy.lift(Resource.ExitCase.Succeeded), Some(finalizer))
+    assertEquals(strategy(Resource.ExitCase.Succeeded), finalizer)
+    assertEquals(evaluations, 2)
+  }
+
+  test("strategy.combine: applies all matching finalizers in order") {
+    val error = new RuntimeException("boom")
+    val strategy = SpanFinalizer.Strategy.combine(
+      SpanFinalizer.Strategy.onError(cause => SpanFinalizer.recordException(cause)),
+      SpanFinalizer.Strategy.onSuccess(SpanFinalizer.addEvent("unreachable")),
+      SpanFinalizer.Strategy.empty,
+      SpanFinalizer.Strategy.onError(_ =>
+        SpanFinalizer.addEvent("failed") |+| SpanFinalizer.setStatus(StatusCode.Error)
+      )
+    )
+
+    for {
+      ops <- IO.ref(Vector.empty[BackendOp])
+      backend = new OpsBackend(ops, Span.Meta.enabled)
+      _ <- SpanFinalizer.run(backend, strategy(Resource.ExitCase.Errored(error)))
+      result <- ops.get
+    } yield assertEquals(
+      result,
+      Vector(
+        BackendOp.RecordException(error, Attributes.empty),
+        BackendOp.AddEvent("failed", None, Attributes.empty),
+        BackendOp.SetStatus(StatusCode.Error, None)
+      )
+    )
+  }
+
+  test("strategy.combine: each strategy is selected once, including through lift and orElse") {
+    val finalizer = SpanFinalizer.addEvent("completed")
+    var guards = Vector.empty[Int]
+    var selected = Vector.empty[Int]
+    def strategy(index: Int): SpanFinalizer.Strategy = {
+      case Resource.ExitCase.Succeeded if {
+            guards = guards :+ index
+            index != 2
+          } =>
+        selected = selected :+ index
+        finalizer
+    }
+
+    val combined = SpanFinalizer.Strategy.combine(strategy(1), strategy(2), strategy(3))
+    val fallback = SpanFinalizer.Strategy.onSuccess {
+      fail("fallback must not be evaluated when a strategy matches")
+    }
+
+    combined(Resource.ExitCase.Succeeded)
+    assertEquals(guards, Vector(1, 2, 3))
+    assertEquals(selected, Vector(1, 3))
+    guards = Vector.empty
+    selected = Vector.empty
+    combined.lift(Resource.ExitCase.Succeeded)
+    assertEquals(guards, Vector(1, 2, 3))
+    assertEquals(selected, Vector(1, 3))
+    guards = Vector.empty
+    selected = Vector.empty
+    combined.orElse(fallback)(Resource.ExitCase.Succeeded)
+    assertEquals(guards, Vector(1, 2, 3))
+    assertEquals(selected, Vector(1, 3))
+  }
+
+  test("strategy.combine: isDefinedAt checks the union without producing finalizers") {
+    val strategy = SpanFinalizer.Strategy.combine(
+      SpanFinalizer.Strategy.onSuccess(fail("must not produce a finalizer")),
+      SpanFinalizer.Strategy.onCancel(fail("must not produce a finalizer"))
+    )
+
+    assert(strategy.isDefinedAt(Resource.ExitCase.Succeeded))
+    assert(strategy.isDefinedAt(Resource.ExitCase.Canceled))
+    assert(!strategy.isDefinedAt(Resource.ExitCase.Errored(new RuntimeException("boom"))))
+  }
+
+  test("strategy.combine: unmatched outcomes and no strategies preserve partial-function behavior") {
+    val finalizer = SpanFinalizer.addEvent("fallback")
+    val strategies = List(
+      SpanFinalizer.Strategy.combine(),
+      SpanFinalizer.Strategy.combine(SpanFinalizer.Strategy.empty),
+      SpanFinalizer.Strategy.combine(SpanFinalizer.Strategy.onError(SpanFinalizer.recordException))
+    )
+
+    strategies.foreach { strategy =>
+      assert(!strategy.isDefinedAt(Resource.ExitCase.Succeeded))
+      assertEquals(strategy.lift(Resource.ExitCase.Succeeded), None)
+      intercept[MatchError](strategy(Resource.ExitCase.Succeeded))
+      assertEquals(
+        strategy.orElse(SpanFinalizer.Strategy.onSuccess(finalizer))(Resource.ExitCase.Succeeded),
+        finalizer
+      )
+    }
+  }
+
 }
 
 object SpanFinalizerSuite {

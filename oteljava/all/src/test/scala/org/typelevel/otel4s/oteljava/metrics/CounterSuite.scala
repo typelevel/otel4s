@@ -22,6 +22,7 @@ import cats.effect.IO
 import cats.effect.Resource
 import io.opentelemetry.sdk.metrics._
 import io.opentelemetry.sdk.metrics.data.MetricData
+import io.opentelemetry.sdk.resources.{Resource => JResource}
 import munit.CatsEffectSuite
 import org.typelevel.otel4s.oteljava.testkit.InstrumentationScopeExpectation
 import org.typelevel.otel4s.oteljava.testkit.TelemetryResourceExpectation
@@ -91,7 +92,7 @@ class CounterSuite extends CatsEffectSuite {
         Attribute("telemetry.sdk.name", "opentelemetry"),
         Attribute("telemetry.sdk.version", BuildInfo.openTelemetrySdkVersion)
       )
-      .schemaUrl(None)
+      .schemaUrl(Option(JResource.getDefault.getSchemaUrl))
 
   private def makeSdk: Resource[IO, MetricsTestkit[IO]] = {
     def customize(builder: SdkMeterProviderBuilder): SdkMeterProviderBuilder =

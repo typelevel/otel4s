@@ -18,6 +18,7 @@ package org.typelevel.otel4s.oteljava.metrics
 
 import cats.effect.IO
 import io.opentelemetry.sdk.metrics.data.MetricData
+import io.opentelemetry.sdk.resources.{Resource => JResource}
 import munit.CatsEffectSuite
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.Attributes
@@ -133,6 +134,6 @@ class BatchCallbackSuite extends CatsEffectSuite {
         Attribute("telemetry.sdk.name", "opentelemetry"),
         Attribute("telemetry.sdk.version", BuildInfo.openTelemetrySdkVersion)
       )
-      .schemaUrl(None)
+      .schemaUrl(Option(JResource.getDefault.getSchemaUrl))
 
 }

@@ -14,8 +14,9 @@ There are two sides to cross-service propagation:
 - **Extract** incoming context from a carrier, then run local work under that parent context.
 - **Inject** current context into an outgoing carrier, then attach that carrier to the request or message sent downstream.
 
-In otel4s, extraction is exposed through `Tracer[F].joinOrRoot`. Injection is exposed through `Tracer[F].propagate`.
-Both operations use the propagators configured on the OpenTelemetry SDK.
+In otel4s, `Tracer[F].joinOrRoot` runs work with the extracted context. `Tracer[F].extractSpanContext` reads only the
+span context, leaving the caller's context unchanged. Injection is exposed through `Tracer[F].propagate`.
+These operations use the propagators configured on the OpenTelemetry SDK.
 
 ```mermaid
 sequenceDiagram
@@ -36,6 +37,29 @@ sequenceDiagram
 
 The carrier depends on the protocol. HTTP usually uses headers. Messaging systems usually use message headers or
 properties. otel4s only requires carrier-specific `TextMapGetter` and `TextMapUpdater` instances.
+
+### Extract contexts for span links
+
+Batch consumers can link a processing span to each message's context without making any message its parent:
+
+```scala mdoc:reset:silent
+import cats.effect.IO
+import cats.syntax.all.*
+import org.typelevel.otel4s.trace.Tracer
+
+def processBatch(headers: List[Map[String, String]])(work: IO[Unit])(using tracer: Tracer[IO]): IO[Unit] =
+  headers.traverse(carrier => tracer.extractSpanContext(carrier)).flatMap { contexts =>
+    contexts.flatten
+      .foldLeft(tracer.spanBuilder("process batch").root) { (builder, context) =>
+        builder.addLink(context)
+      }
+      .build
+      .surround(work)
+  }
+```
+
+Missing or invalid span contexts are omitted. Valid unsampled contexts can still be linked. Extraction does not
+install incoming baggage or custom context values; use `joinOrRoot` when those values must be available to the work.
 
 ## Common carriers
 

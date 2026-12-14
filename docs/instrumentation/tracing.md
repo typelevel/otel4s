@@ -111,10 +111,16 @@ For the parent-selection rules, see
 
 | Member | Description |
 |--------|-------------|
+| `extractSpanContext(carrier)` | Returns `F[Option[SpanContext]]` extracted through `TextMapGetter[C]`, without changing the caller's context. |
 | `propagate(carrier)` | Returns `F[C]` with the current context injected through `TextMapUpdater[C]`. |
 
-`joinOrRoot` reads an incoming carrier. `propagate` writes to an outgoing immutable carrier and returns the updated
-value. See [Cross-service trace propagation](tracing-cross-service-propagation.md) for carrier and propagator details.
+`extractSpanContext` reads a span context for links or explicit parent selection. It returns `None` when no valid
+context is found, even when a local span is active. Unsampled contexts are returned too. `Tracer.noop[F]` returns
+`None` without reading the carrier.
+
+`joinOrRoot` runs work with the complete extracted context, including baggage and custom values. `propagate` writes
+to an outgoing immutable carrier and returns the updated value. See
+[Cross-service trace propagation](tracing-cross-service-propagation.md) for carrier and propagator details.
 
 ### Effect lifting
 

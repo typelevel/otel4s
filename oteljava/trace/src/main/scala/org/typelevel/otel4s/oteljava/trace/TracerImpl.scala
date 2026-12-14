@@ -87,4 +87,11 @@ private[oteljava] class TracerImpl[F[_]](
 
   def propagate[C: TextMapUpdater](carrier: C): F[C] =
     traceScope.contextReader(ctx => propagators.textMapPropagator.inject(ctx, carrier))
+
+  def extractSpanContext[C: TextMapGetter](carrier: C): F[Option[SpanContext]] =
+    F.delay {
+      val context = propagators.textMapPropagator.extract(Context.root, carrier)
+      val spanContext = JSpan.fromContext(context.underlying).getSpanContext
+      Option.when(spanContext.isValid)(SpanContextConversions.toScala(spanContext))
+    }
 }

@@ -137,6 +137,25 @@ class TracerSuite extends CatsEffectSuite {
     tracer.withCurrentSpanOrNoop(span => IO(assert(!span.context.isValid)))
   }
 
+  test("extractSpanContext: no-op tracers do not read the carrier") {
+    implicit val getter: TextMapGetter[Unit] = new TextMapGetter[Unit] {
+      def get(carrier: Unit, key: String): Option[String] = fail("must not read the carrier")
+      def keys(carrier: Unit): Iterable[String] = fail("must not enumerate the carrier")
+    }
+
+    Tracer.noop[IO].extractSpanContext(()).assertEquals(None)
+  }
+
+  test("extractSpanContext: lifted tracers delegate to the underlying extraction implementation") {
+    val tracer = new ProxyTracer(Tracer.noop[IO]) {
+      override def extractSpanContext[C: TextMapGetter](carrier: C): IO[Option[SpanContext]] = IO.pure(None)
+      override def joinOrRoot[A, C: TextMapGetter](carrier: C)(fa: IO[A]): IO[A] =
+        fail("must delegate extraction rather than enter a scope")
+    }
+
+    tracer.liftTo[IO].extractSpanContext(Map.empty[String, String]).assertEquals(None)
+  }
+
   // utility
 
   private sealed trait BuilderOp
@@ -176,6 +195,8 @@ class TracerSuite extends CatsEffectSuite {
 
     def meta: InstrumentMeta[F] = InstrumentMeta.enabled[F]
     def currentSpanContext: F[Option[SpanContext]] = underlying.currentSpanContext
+    def extractSpanContext[C: TextMapGetter](carrier: C): F[Option[SpanContext]] =
+      underlying.extractSpanContext(carrier)
     def currentSpanOrNoop: F[Span[F]] = underlying.currentSpanOrNoop
     def currentSpanOrThrow: F[Span[F]] = underlying.currentSpanOrThrow
     def withCurrentSpanOrNoop[A](f: Span[F] => F[A]): F[A] = underlying.withCurrentSpanOrNoop(f)

@@ -45,8 +45,9 @@ private[otel4s] object SpanContextConversions {
     val traceId = context.traceIdHex
     val spanId = context.spanIdHex
     val flags = JTraceFlags.fromByte(context.traceFlags.toByte)
+    // The Java builder prepends entries, so insert them in reverse to preserve their order.
     val traceState =
-      context.traceState.asMap
+      context.traceState.asMap.toVector.reverseIterator
         .foldLeft(JTraceState.builder()) { case (builder, (key, value)) =>
           builder.put(key, value)
         }

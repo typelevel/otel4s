@@ -30,17 +30,17 @@ import scala.concurrent.duration._
 class SpanFinalizerSuite extends CatsEffectSuite {
   import SpanFinalizerSuite._
 
-  test("run: no-op when span is disabled") {
+  test("applyTo: no-op when span is disabled") {
     for {
       ops <- IO.ref(Vector.empty[BackendOp])
       backend = new OpsBackend(ops, Span.Meta.disabled)
       finalizer = SpanFinalizer.addAttribute(Attribute("key", "value"))
-      _ <- SpanFinalizer.run(backend, finalizer)
+      _ <- finalizer.applyTo(Span.fromBackend(backend))
       result <- ops.get
     } yield assertEquals(result, Vector.empty)
   }
 
-  test("run: applies finalizers in order") {
+  test("applyTo: applies finalizers in order") {
     val attr1 = Attribute("first", "value")
     val attr2 = Attribute("second", "value")
     val linkAttrs = List(Attribute("link", "value"))
@@ -56,7 +56,7 @@ class SpanFinalizerSuite extends CatsEffectSuite {
     for {
       ops <- IO.ref(Vector.empty[BackendOp])
       backend = new OpsBackend(ops, Span.Meta.enabled)
-      _ <- SpanFinalizer.run(backend, finalizer)
+      _ <- finalizer.applyTo(Span.fromBackend(backend))
       result <- ops.get
     } yield assertEquals(
       result,
@@ -70,7 +70,7 @@ class SpanFinalizerSuite extends CatsEffectSuite {
     )
   }
 
-  test("run: uses explicit event timestamp") {
+  test("applyTo: uses explicit event timestamp") {
     val timestamp = 123.millis
     val attributes = List(Attribute("key", "value"))
 
@@ -79,12 +79,50 @@ class SpanFinalizerSuite extends CatsEffectSuite {
     for {
       ops <- IO.ref(Vector.empty[BackendOp])
       backend = new OpsBackend(ops, Span.Meta.enabled)
-      _ <- SpanFinalizer.run(backend, finalizer)
+      _ <- finalizer.applyTo(Span.fromBackend(backend))
       result <- ops.get
     } yield assertEquals(
       result,
       Vector(BackendOp.AddEvent("event", Some(timestamp), Attributes.fromSpecific(attributes)))
     )
+  }
+
+  test("applyTo: caller owns span end timestamp") {
+    val timestamp = 123.millis
+    val attribute = Attribute("key", "value")
+
+    for {
+      ops <- IO.ref(Vector.empty[BackendOp])
+      span = Span.fromBackend(new OpsBackend(ops, Span.Meta.enabled))
+      _ <- SpanFinalizer.addAttribute(attribute).applyTo(span)
+      beforeEnd <- ops.get
+      _ <- span.end(timestamp)
+      afterEnd <- ops.get
+    } yield {
+      assertEquals(beforeEnd, Vector(BackendOp.AddAttributes(Attributes(attribute))))
+      assertEquals(afterEnd, beforeEnd :+ BackendOp.End(Some(timestamp)))
+    }
+  }
+
+  test("applyTo: propagates failure and skips subsequent updates") {
+    val error = new RuntimeException("backend failure")
+    val attribute = Attribute("key", "value")
+    val finalizer =
+      SpanFinalizer.addAttribute(attribute) |+|
+        SpanFinalizer.updateName("updated") |+|
+        SpanFinalizer.addEvent("unreachable")
+
+    for {
+      ops <- IO.ref(Vector.empty[BackendOp])
+      backend = new OpsBackend(ops, Span.Meta.enabled) {
+        override def updateName(name: String): IO[Unit] = IO.raiseError(error)
+      }
+      result <- finalizer.applyTo(Span.fromBackend(backend)).attempt
+      recorded <- ops.get
+    } yield {
+      assertEquals(result, Left(error))
+      assertEquals(recorded, Vector(BackendOp.AddAttributes(Attributes(attribute))))
+    }
   }
 
   test("strategy.reportAbnormal: errored") {
@@ -139,6 +177,7 @@ object SpanFinalizerSuite {
     final case class AddLink(spanContext: SpanContext, attributes: Attributes) extends BackendOp
     final case class RecordException(exception: Throwable, attributes: Attributes) extends BackendOp
     final case class SetStatus(status: StatusCode, description: Option[String]) extends BackendOp
+    final case class End(timestamp: Option[FiniteDuration]) extends BackendOp
   }
 
   private class OpsBackend(state: Ref[IO, Vector[BackendOp]], m: Span.Meta[IO]) extends Span.Backend.Unsealed[IO] {
@@ -174,10 +213,10 @@ object SpanFinalizerSuite {
       state.update(_ :+ SetStatus(status, Some(description)))
 
     def end: IO[Unit] =
-      IO.unit
+      state.update(_ :+ End(None))
 
     def end(timestamp: FiniteDuration): IO[Unit] =
-      IO.unit
+      state.update(_ :+ End(Some(timestamp)))
   }
 
 }

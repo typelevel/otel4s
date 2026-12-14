@@ -32,7 +32,22 @@ import scala.concurrent.duration.FiniteDuration
   *
   * Finalizers are executed only when the span is enabled and are meant to capture changes at finalization time.
   */
-sealed trait SpanFinalizer
+sealed trait SpanFinalizer {
+
+  /** Applies these updates to the given span.
+    *
+    * Combined finalizers are applied in order. No updates are applied when the span is disabled.
+    *
+    * The caller owns the span lifecycle and must end the span after applying the updates, including when applying them
+    * fails. This method can be used to apply finalizers to spans created with [[SpanOps.startUnmanaged]].
+    *
+    * @param span
+    *   the span to update
+    */
+  final def applyTo[F[_]: Applicative](span: Span[F]): F[Unit] =
+    SpanFinalizer.run(span.backend, this)
+
+}
 
 object SpanFinalizer {
 

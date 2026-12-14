@@ -21,6 +21,7 @@ import munit.ScalaCheckSuite
 import org.scalacheck.Arbitrary
 import org.scalacheck.Gen
 import org.scalacheck.Prop
+import org.typelevel.otel4s.oteljava.trace.SpanContextConverters._
 import org.typelevel.otel4s.trace.SpanContext
 import org.typelevel.otel4s.trace.TraceFlags
 import org.typelevel.otel4s.trace.TraceState
@@ -51,7 +52,11 @@ class SpanContextSuite extends ScalaCheckSuite {
       spanId <- spanIdGen
       traceFlags <- Gen.chooseNum(0, 255).map(byte => TraceFlags.fromByte(byte.toByte))
       remote <- Arbitrary.arbitrary[Boolean]
-    } yield SpanContext(traceId, spanId, traceFlags, TraceState.empty, remote)
+      entries <- Gen.listOf(Gen.zip(Gen.identifier, Gen.alphaNumStr.suchThat(_.nonEmpty)))
+      traceState = entries.foldLeft(TraceState.empty) { case (state, (key, value)) =>
+        state.updated(key.toLowerCase(java.util.Locale.ROOT), value)
+      }
+    } yield SpanContext(traceId, spanId, traceFlags, traceState, remote)
 
   test("SpanContext.invalid satisfies the specification") {
     val context = SpanContext.invalid
@@ -67,7 +72,7 @@ class SpanContextSuite extends ScalaCheckSuite {
 
   test("SpanContext to JSpanContext") {
     Prop.forAll(spanContextGen) { ctx =>
-      val jCtx = SpanContextConversions.toJava(ctx)
+      val jCtx = ctx.toJava
 
       assert(ctx.traceId.toArray.sameElements(jCtx.getTraceIdBytes))
       assert(ctx.spanId.toArray.sameElements(jCtx.getSpanIdBytes))
@@ -83,9 +88,41 @@ class SpanContextSuite extends ScalaCheckSuite {
 
   test("back and forth conversion") {
     Prop.forAll(spanContextGen) { ctx =>
-      val jCtx = SpanContextConversions.toJava(ctx)
-      assertEquals(SpanContextConversions.toScala(jCtx), ctx)
+      val jCtx = ctx.toJava
+      assertEquals(jCtx.toScala, ctx)
+      assertEquals(jCtx.toScala.traceState.asMap.toVector, ctx.traceState.asMap.toVector)
     }
+  }
+
+  test("Java to Scala to Java preserves all fields and trace state ordering") {
+    Prop.forAll(spanContextGen) { ctx =>
+      val state = io.opentelemetry.api.trace.TraceState
+        .builder()
+        .put("first", "1")
+        .put("second", "2")
+        .put("third", "3")
+        .build()
+      val flags = io.opentelemetry.api.trace.TraceFlags.fromByte(ctx.traceFlags.toByte)
+      val original =
+        if (ctx.isRemote)
+          JSpanContext.createFromRemoteParent(ctx.traceIdHex, ctx.spanIdHex, flags, state)
+        else
+          JSpanContext.create(ctx.traceIdHex, ctx.spanIdHex, flags, state)
+      val converted = original.toScala.toJava
+
+      assertEquals(converted, original)
+      assertEquals(
+        converted.getTraceState.asMap().keySet().toArray.toVector,
+        original.getTraceState.asMap().keySet().toArray.toVector
+      )
+    }
+  }
+
+  test("invalid contexts round trip in both directions") {
+    assertEquals(SpanContext.invalid.toJava.toScala, SpanContext.invalid)
+    assertEquals(JSpanContext.getInvalid.toScala.toJava, JSpanContext.getInvalid)
+    assert(!SpanContext.invalid.toJava.isValid)
+    assert(!JSpanContext.getInvalid.toScala.isValid)
   }
 
 }

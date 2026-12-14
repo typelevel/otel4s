@@ -310,6 +310,22 @@ The built-in strategies are:
 Custom strategies can return finalizers created with `SpanFinalizer.recordException`, `setStatus`, `addAttribute`,
 `addAttributes`, `updateName`, `addEvent`, `addLink`, or `multiple`.
 
+Use `Strategy.onError(error => finalizer)`, `Strategy.onCancel(finalizer)`, and `Strategy.onSuccess(finalizer)` to
+handle individual outcomes. Finalizers are produced only when the corresponding outcome is applied to the strategy.
+
+`Strategy.combine(strategies*)` combines the finalizers from every matching strategy in the supplied order. It is
+defined whenever at least one strategy matches; combining no strategies is equivalent to `Strategy.empty`.
+Use `orElse` when only the first matching strategy should apply.
+
+For example, retain default error reporting and add an event on cancellation:
+
+```scala
+SpanFinalizer.Strategy.combine(
+  SpanFinalizer.Strategy.reportAbnormal,
+  SpanFinalizer.Strategy.onCancel(SpanFinalizer.addEvent("operation.canceled"))
+)
+```
+
 When managing a span's lifecycle yourself, use `finalizer.applyTo(span)` to apply its updates. Combined finalizers
 are applied in order, and disabled spans receive no updates. The caller remains responsible for ending the span,
 including when applying the updates fails.

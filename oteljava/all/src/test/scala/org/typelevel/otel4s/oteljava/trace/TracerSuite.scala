@@ -33,6 +33,7 @@ import io.opentelemetry.sdk.trace.SpanLimits
 import io.opentelemetry.sdk.trace.data.ExceptionEventData
 import io.opentelemetry.sdk.trace.data.StatusData
 import org.typelevel.otel4s.Attributes
+import org.typelevel.otel4s.context.propagation.TextMapGetter
 import org.typelevel.otel4s.context.propagation.TextMapPropagator
 import org.typelevel.otel4s.oteljava.AttributeConverters._
 import org.typelevel.otel4s.oteljava.context.Context
@@ -57,6 +58,36 @@ class TracerSuite extends BaseTracerSuite[Context, Context.Key] {
 
   type SpanData = io.opentelemetry.sdk.trace.data.SpanData
   type Builder = SdkTracerProviderBuilder
+
+  test("extractSpanContext: respects the configured propagators") {
+    TracesTestkit.inMemory[IO](_.withTextMapPropagators(Nil)).use { kit =>
+      for {
+        tracer <- kit.tracerProvider.get("test")
+        _ <- tracer
+          .extractSpanContext(Map("traceparent" -> "00-84b54e9330faae5350f0dd8673c98146-279fa73bc935cc05-01"))
+          .assertEquals(None)
+      } yield ()
+    }
+  }
+
+  sdkTest("extractSpanContext: suspends carrier access and failures without changing the current span") { sdk =>
+    val error = new RuntimeException("carrier failure")
+    implicit val getter: TextMapGetter[Unit] = new TextMapGetter[Unit] {
+      def get(carrier: Unit, key: String): Option[String] = throw error
+      def keys(carrier: Unit): Iterable[String] = throw error
+    }
+
+    for {
+      tracer <- sdk.provider.get("tracer")
+      _ <- tracer.span("local").use { local =>
+        val extracted = tracer.extractSpanContext(())
+        for {
+          _ <- extracted.attempt.assertEquals(Left(error))
+          _ <- tracer.currentSpanContext.assertEquals(Some(local.context))
+        } yield ()
+      }
+    } yield ()
+  }
 
   sdkTest("propagate instrumentation info") { sdk =>
     val expected = InstrumentationScopeInfo

@@ -97,6 +97,8 @@ object TracerMacroSuite {
 
     def meta: InstrumentMeta[F] = InstrumentMeta.enabled[F]
     def currentSpanContext: F[Option[SpanContext]] = underlying.currentSpanContext
+    def extractSpanContext[C: TextMapGetter](carrier: C): F[Option[SpanContext]] =
+      underlying.extractSpanContext(carrier)
     def currentSpanOrNoop: F[Span[F]] = underlying.currentSpanOrNoop
     def currentSpanOrThrow: F[Span[F]] = underlying.currentSpanOrThrow
     def withCurrentSpanOrNoop[A](f: Span[F] => F[A]): F[A] = underlying.withCurrentSpanOrNoop(f)

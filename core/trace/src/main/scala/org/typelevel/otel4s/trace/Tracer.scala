@@ -163,6 +163,24 @@ sealed trait Tracer[F[_]] extends TracerMacro[F] {
     */
   def joinOrRoot[A, C: TextMapGetter](carrier: C)(fa: F[A]): F[A]
 
+  /** Extracts a valid span context from the given `carrier` using the configured propagators.
+    *
+    * Returns `None` when no valid span context can be extracted, without falling back to the current span. The caller's
+    * context is unchanged and no span is created. Unsampled contexts are returned too.
+    *
+    * Use this method to add links to message contexts or choose an explicit parent without running work in the
+    * extracted context. To run work with the complete extracted context, including baggage and custom values, use
+    * [[joinOrRoot]] instead.
+    *
+    * A [[Tracer.noop]] returns `None` without reading the carrier.
+    *
+    * @param carrier
+    *   the carrier to extract the span context from
+    * @tparam C
+    *   the type of the carrier
+    */
+  def extractSpanContext[C: TextMapGetter](carrier: C): F[Option[SpanContext]]
+
   /** Creates a new root tracing scope. The parent span will not be available inside. Thus, a span created inside of the
     * scope will be a root one.
     *
@@ -258,6 +276,8 @@ object Tracer {
       def childScope[A](parent: SpanContext)(fa: F[A]): F[A] = fa
       def spanBuilder(name: String): SpanBuilder[F] = builder
       def joinOrRoot[A, C: TextMapGetter](carrier: C)(fa: F[A]): F[A] = fa
+      def extractSpanContext[C: TextMapGetter](carrier: C): F[Option[SpanContext]] =
+        Applicative[F].pure(None)
       def propagate[C: TextMapUpdater](carrier: C): F[C] =
         Applicative[F].pure(carrier)
     }
@@ -270,6 +290,8 @@ object Tracer {
     val meta: InstrumentMeta[G] = tracer.meta.liftTo[G]
     def currentSpanContext: G[Option[SpanContext]] =
       lift(tracer.currentSpanContext)
+    def extractSpanContext[C: TextMapGetter](carrier: C): G[Option[SpanContext]] =
+      lift(tracer.extractSpanContext(carrier))
     def currentSpanOrNoop: G[Span[G]] =
       lift(tracer.currentSpanOrNoop.map(_.liftTo[G]))
     def currentSpanOrThrow: G[Span[G]] =

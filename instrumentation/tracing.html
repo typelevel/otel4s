@@ -441,13 +441,21 @@
           </thead>
           <tbody>
             <tr>
+              <td><code>extractSpanContext(carrier)</code></td>
+              <td>Returns <code>F[Option[SpanContext]]</code> extracted through <code>TextMapGetter[C]</code>, without changing the caller&#39;s context.</td>
+            </tr>
+            <tr>
               <td><code>propagate(carrier)</code></td>
               <td>Returns <code>F[C]</code> with the current context injected through <code>TextMapUpdater[C]</code>.</td>
             </tr>
           </tbody>
         </table>
-        <p><code>joinOrRoot</code> reads an incoming carrier. <code>propagate</code> writes to an outgoing immutable carrier and returns the updated
-        value. See <a href="tracing-cross-service-propagation.html">Cross-service trace propagation</a> for carrier and propagator details.</p>
+        <p><code>extractSpanContext</code> reads a span context for links or explicit parent selection. It returns <code>None</code> when no valid
+        context is found, even when a local span is active. Unsampled contexts are returned too. <code>Tracer.noop[F]</code> returns
+        <code>None</code> without reading the carrier.</p>
+        <p><code>joinOrRoot</code> runs work with the complete extracted context, including baggage and custom values. <code>propagate</code> writes
+        to an outgoing immutable carrier and returns the updated value. See
+        <a href="tracing-cross-service-propagation.html">Cross-service trace propagation</a> for carrier and propagator details.</p>
         
         <h3 id="effect-lifting" class="section"><a class="anchor-link left" href="#effect-lifting"><i class="icofont-laika link">&#xef71;</i></a>Effect lifting</h3>
         <p><code>liftTo[G]</code> creates a <code>Tracer[G]</code> using an implicit <code>cats.mtl.LiftKind[F, G]</code>. The source and target effects require

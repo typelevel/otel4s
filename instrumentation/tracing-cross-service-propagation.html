@@ -196,7 +196,8 @@ mermaid.initialize({
   <p class="header"><a href="#">Cross-service trace propagation</a></p>
 
   <ul class="nav-list">
-    <li class="level1 nav-leaf"><a href="#propagation-model">Propagation model</a></li>
+    <li class="level1 nav-node"><a href="#propagation-model">Propagation model</a></li>
+    <li class="level2 nav-leaf"><a href="#extract-contexts-for-span-links">Extract contexts for span links</a></li>
     <li class="level1 nav-leaf"><a href="#common-carriers">Common carriers</a></li>
     <li class="level1 nav-leaf"><a href="#built-in-propagators">Built-in propagators</a></li>
     <li class="level1 nav-leaf"><a href="#configure-propagators">Configure propagators</a></li>
@@ -224,8 +225,9 @@ mermaid.initialize({
           <li><strong>Extract</strong> incoming context from a carrier, then run local work under that parent context.</li>
           <li><strong>Inject</strong> current context into an outgoing carrier, then attach that carrier to the request or message sent downstream.</li>
         </ul>
-        <p>In otel4s, extraction is exposed through <code>Tracer[F].joinOrRoot</code>. Injection is exposed through <code>Tracer[F].propagate</code>.
-        Both operations use the propagators configured on the OpenTelemetry SDK.</p>
+        <p>In otel4s, <code>Tracer[F].joinOrRoot</code> runs work with the extracted context. <code>Tracer[F].extractSpanContext</code> reads only the
+        span context, leaving the caller&#39;s context unchanged. Injection is exposed through <code>Tracer[F].propagate</code>.
+        These operations use the propagators configured on the OpenTelemetry SDK.</p>
         <pre class="mermaid">sequenceDiagram
     participant Client
     participant ServiceA
@@ -242,6 +244,24 @@ mermaid.initialize({
     ServiceA--&gt;&gt;Client: Response</pre>
         <p>The carrier depends on the protocol. HTTP usually uses headers. Messaging systems usually use message headers or
         properties. otel4s only requires carrier-specific <code>TextMapGetter</code> and <code>TextMapUpdater</code> instances.</p>
+        
+        <h3 id="extract-contexts-for-span-links" class="section"><a class="anchor-link left" href="#extract-contexts-for-span-links"><i class="icofont-laika link">&#xef71;</i></a>Extract contexts for span links</h3>
+        <p>Batch consumers can link a processing span to each message&#39;s context without making any message its parent:</p>
+        <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.</span><span class="type-name">IO</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">syntax</span><span>.</span><span class="identifier">all</span><span>.*
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">trace</span><span>.</span><span class="type-name">Tracer</span><span>
+
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">processBatch</span><span>(</span><span class="identifier">headers</span><span>: </span><span class="type-name">List</span><span>[</span><span class="type-name">Map</span><span>[</span><span class="type-name">String</span><span>, </span><span class="type-name">String</span><span>]])(</span><span class="identifier">work</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>])(</span><span class="keyword">using</span><span> </span><span class="identifier">tracer</span><span>: </span><span class="type-name">Tracer</span><span>[</span><span class="type-name">IO</span><span>]): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
+  </span><span class="identifier">headers</span><span>.</span><span class="identifier">traverse</span><span>(</span><span class="identifier">carrier</span><span> =&gt; </span><span class="identifier">tracer</span><span>.</span><span class="identifier">extractSpanContext</span><span>(</span><span class="identifier">carrier</span><span>)).</span><span class="identifier">flatMap</span><span> { </span><span class="identifier">contexts</span><span> =&gt;
+    </span><span class="identifier">contexts</span><span>.</span><span class="identifier">flatten</span><span>
+      .</span><span class="identifier">foldLeft</span><span>(</span><span class="identifier">tracer</span><span>.</span><span class="identifier">spanBuilder</span><span>(</span><span class="string-literal">&quot;process batch&quot;</span><span>).</span><span class="identifier">root</span><span>) { (</span><span class="identifier">builder</span><span>, </span><span class="identifier">context</span><span>) =&gt;
+        </span><span class="identifier">builder</span><span>.</span><span class="identifier">addLink</span><span>(</span><span class="identifier">context</span><span>)
+      }
+      .</span><span class="identifier">build</span><span>
+      .</span><span class="identifier">surround</span><span>(</span><span class="identifier">work</span><span>)
+  }</span></code></pre>
+        <p>Missing or invalid span contexts are omitted. Valid unsampled contexts can still be linked. Extraction does not
+        install incoming baggage or custom context values; use <code>joinOrRoot</code> when those values must be available to the work.</p>
         
         <h2 id="common-carriers" class="section"><a class="anchor-link left" href="#common-carriers"><i class="icofont-laika link">&#xef71;</i></a>Common carriers</h2>
         <p>Most propagation work starts by identifying where the protocol carries text metadata.</p>

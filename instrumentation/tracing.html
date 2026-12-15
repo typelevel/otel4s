@@ -187,6 +187,7 @@
     <li class="level2 nav-leaf"><a href="#effect-lifting">Effect lifting</a></li>
     <li class="level1 nav-leaf"><a href="#spanbuilder-f"><code>SpanBuilder[F]</code></a></li>
     <li class="level1 nav-node"><a href="#spanops-f"><code>SpanOps[F]</code></a></li>
+    <li class="level2 nav-leaf"><a href="#spanhandle-f"><code>SpanHandle[F]</code></a></li>
     <li class="level2 nav-leaf"><a href="#spanops-res-f"><code>SpanOps.Res[F]</code></a></li>
     <li class="level1 nav-leaf"><a href="#span-f"><code>Span[F]</code></a></li>
     <li class="level1 nav-node"><a href="#supporting-types">Supporting types</a></li>
@@ -617,18 +618,64 @@
               <td>Starts a span that the caller must end.</td>
             </tr>
             <tr>
+              <td><code>startUnmanagedHandle</code></td>
+              <td><code>F[SpanHandle[F]]</code></td>
+              <td>Starts a span with a tracing scope and explicit completion.</td>
+            </tr>
+            <tr>
               <td><code>liftTo[G]</code></td>
               <td><code>SpanOps[G]</code></td>
               <td>Lifts the operations from effect <code>F</code> to effect <code>G</code>.</td>
             </tr>
           </tbody>
         </table>
-        <p><code>use</code>, <code>surround</code>, and <code>resource</code> use the builder&#39;s finalization strategy. The default strategy records errors and
+        <p><code>use</code>, <code>surround</code>, <code>resource</code>, and <code>SpanHandle.complete</code> use the builder&#39;s finalization strategy. The default strategy records errors and
         cancellation on abnormal termination.</p>
         <p><code>startUnmanaged</code> does not make the returned span current. Use <code>Tracer[F].childScope(span.context)</code> when later work
         should create children of it or propagate its trace context. On the Java backend, this uses a non-recording wrapper:
         updates through the current span do not reach the original span. Update the span handle directly, or use <code>resource</code>
-        and <code>res.trace</code> if application code needs to update the current span.</p>
+        and <code>res.trace</code>, or <code>startUnmanagedHandle</code> and <code>handle.trace</code>, if application code needs to update the current span.</p>
+        
+        <h3 id="spanhandle-f" class="section"><a class="anchor-link left" href="#spanhandle-f"><i class="icofont-laika link">&#xef71;</i></a><code>SpanHandle[F]</code></h3>
+        <p><code>startUnmanagedHandle</code> returns a span whose cleanup belongs to the caller:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>span</code></td>
+              <td>The started <code>Span[F]</code> to annotate.</td>
+            </tr>
+            <tr>
+              <td><code>trace</code></td>
+              <td>Runs an effect with the recording span current, restoring the previous context afterward.</td>
+            </tr>
+            <tr>
+              <td><code>complete(exitCase)</code></td>
+              <td>Applies the builder&#39;s finalization strategy and ends the span.</td>
+            </tr>
+            <tr>
+              <td><code>complete(exitCase, timestamp)</code></td>
+              <td>Completes with an explicit end time measured since the Unix epoch.</td>
+            </tr>
+            <tr>
+              <td><code>liftTo[G]</code></td>
+              <td>Lifts the handle while sharing completion ownership with the original.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>Starting the handle and running <code>trace</code> do not arrange automatic cleanup. The caller must complete it on success,
+        failure, and cancellation, and protect acquisition until cleanup responsibility has been transferred or installed.
+        Prefer <code>use</code>, <code>surround</code>, or <code>resource</code> when they fit the work&#39;s lifetime.</p>
+        <p>The first call to <code>complete</code> selects the outcome and end time. Later calls do nothing, even while the first call is
+        still running; they do not wait for it. Completion runs uncancelably in the span&#39;s scope. Use <code>complete</code> rather than
+        <code>span.end</code> to apply the strategy and coordinate repeated completion.</p>
+        <p>See <a href="../how-to-tracing/use-unmanaged-spans-when-a-span-must-end-outside-its-scope.html">Use unmanaged spans</a>
+        for transferring completion to a callback.</p>
         
         <h3 id="spanops-res-f" class="section"><a class="anchor-link left" href="#spanops-res-f"><i class="icofont-laika link">&#xef71;</i></a><code>SpanOps.Res[F]</code></h3>
         <p><code>resource</code> returns a managed <code>SpanOps.Res[F]</code> with these members:</p>

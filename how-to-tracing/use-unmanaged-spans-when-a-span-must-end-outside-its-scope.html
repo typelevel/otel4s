@@ -201,6 +201,7 @@ mermaid.initialize({
     <li class="level1 nav-leaf"><a href="#_2-end-the-span-explicitly">2. End the span explicitly</a></li>
     <li class="level1 nav-leaf"><a href="#_3-create-children-of-the-unmanaged-span">3. Create children of the unmanaged span</a></li>
     <li class="level1 nav-leaf"><a href="#_4-let-application-code-update-the-current-span">4. Let application code update the current span</a></li>
+    <li class="level1 nav-leaf"><a href="#_5-transfer-a-scoped-handle-to-a-callback">5. Transfer a scoped handle to a callback</a></li>
     <li class="level1 nav-leaf"><a href="#what-s-next">What&#39;s next</a></li>
   </ul>
 
@@ -354,6 +355,34 @@ mermaid.initialize({
         See
         <a href="preserve-context-for-deferred-work.html">Preserve context for deferred work</a> and the
         <a href="trace-resource-and-fs2-stream-code.html">streaming example</a>.</p>
+        
+        <h2 id="_5-transfer-a-scoped-handle-to-a-callback" class="section"><a class="anchor-link left" href="#_5-transfer-a-scoped-handle-to-a-callback"><i class="icofont-laika link">&#xef71;</i></a>5. Transfer a scoped handle to a callback</h2>
+        <p>Use <code>startUnmanagedHandle</code> when later work needs the recording span as its current span and completion should apply
+        the builder&#39;s finalization strategy. <code>handle.trace</code> restores the previous context after each effect; it does not
+        complete the span.</p>
+        <p>This helper registers work to run later. The registration operation must either accept responsibility for running the
+        callback or fail without retaining it:</p>
+        <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.{</span><span class="type-name">IO</span><span>, </span><span class="type-name">Resource</span><span>}
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">trace</span><span>.</span><span class="type-name">Tracer</span><span>
+
+</span><span class="keyword">def</span><span> </span><span class="declaration-name">registerTracedWork</span><span>(</span><span class="identifier">work</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>], </span><span class="identifier">register</span><span>: </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =&gt; </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>])(</span><span class="keyword">using</span><span> </span><span class="identifier">tracer</span><span>: </span><span class="type-name">Tracer</span><span>[</span><span class="type-name">IO</span><span>]): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Unit</span><span>] =
+  </span><span class="type-name">IO</span><span>.</span><span class="identifier">uncancelable</span><span> { </span><span class="identifier">_</span><span> =&gt;
+    </span><span class="identifier">tracer</span><span>.</span><span class="identifier">span</span><span>(</span><span class="string-literal">&quot;deferred-work&quot;</span><span>).</span><span class="identifier">startUnmanagedHandle</span><span>.</span><span class="identifier">flatMap</span><span> { </span><span class="identifier">handle</span><span> =&gt;
+      </span><span class="keyword">val</span><span> </span><span class="identifier">callback</span><span> = </span><span class="identifier">handle</span><span>.</span><span class="identifier">trace</span><span>(</span><span class="identifier">work</span><span>).</span><span class="identifier">guaranteeCase</span><span> { </span><span class="identifier">outcome</span><span> =&gt;
+        </span><span class="identifier">handle</span><span>.</span><span class="identifier">complete</span><span>(</span><span class="type-name">Resource</span><span>.</span><span class="type-name">ExitCase</span><span>.</span><span class="identifier">fromOutcome</span><span>(</span><span class="identifier">outcome</span><span>))
+      }
+      </span><span class="identifier">register</span><span>(</span><span class="identifier">callback</span><span>).</span><span class="identifier">onError</span><span> { </span><span class="keyword">case</span><span> </span><span class="identifier">error</span><span> =&gt;
+        </span><span class="identifier">handle</span><span>.</span><span class="identifier">complete</span><span>(</span><span class="type-name">Resource</span><span>.</span><span class="type-name">ExitCase</span><span>.</span><span class="type-name">Errored</span><span>(</span><span class="identifier">error</span><span>))
+      }
+    }
+  }</span></code></pre>
+        <p>Acquisition and registration are masked so cancellation cannot leave an acquired handle without an owner.
+        After registration succeeds, the recipient must ensure the callback runs. If it can discard accepted work, also give it
+        a cleanup action that calls <code>handle.complete(Resource.ExitCase.Canceled)</code>. If neither action runs, the span remains open.
+        Use the managed APIs when the work can stay within a resource scope.</p>
+        <p><code>complete</code> uses the first supplied outcome and end time; later calls do nothing and do not wait for an in-progress
+        completion. To share a completion boundary with metrics, capture <code>IO.realTime</code> before recording telemetry and pass
+        that value to <code>handle.complete(exitCase, timestamp)</code>.</p>
         
         <h2 id="what-s-next" class="section"><a class="anchor-link left" href="#what-s-next"><i class="icofont-laika link">&#xef71;</i></a>What&#39;s next</h2>
         <ul>

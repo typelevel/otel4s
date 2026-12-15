@@ -31,6 +31,7 @@ import org.typelevel.otel4s.oteljava.context.Context
 import org.typelevel.otel4s.trace.Span
 import org.typelevel.otel4s.trace.SpanBuilder
 import org.typelevel.otel4s.trace.SpanContext
+import org.typelevel.otel4s.trace.SpanHandle
 import org.typelevel.otel4s.trace.SpanKind
 import org.typelevel.otel4s.trace.SpanOps
 import org.typelevel.otel4s.trace.TraceScope
@@ -55,6 +56,9 @@ private[oteljava] final case class SpanBuilderImpl[F[_]: Sync] private (
   def build: SpanOps[F] = new SpanOps.Unsealed[F] {
     def startUnmanaged: F[Span[F]] =
       runnerContext.flatMap(ctx => SpanRunner.startUnmanaged(ctx))
+
+    def startUnmanagedHandle: F[SpanHandle[F]] =
+      runnerContext.flatMap(ctx => runner.startUnmanagedHandle(ctx))
 
     def resource: Resource[F, SpanOps.Res[F]] =
       Resource.eval(runnerContext).flatMap(ctx => runner.start(ctx))
@@ -90,7 +94,6 @@ private[oteljava] final case class SpanBuilderImpl[F[_]: Sync] private (
     } yield parentOpt.map { parent =>
       SpanRunner.RunnerContext(
         builder = makeJBuilder(state, parent),
-        parent = parent,
         hasStartTimestamp = state.startTimestamp.isDefined,
         finalizationStrategy = state.finalizationStrategy
       )

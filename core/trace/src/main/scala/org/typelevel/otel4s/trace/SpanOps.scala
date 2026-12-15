@@ -73,7 +73,8 @@ sealed trait SpanOps[F[_]] {
     *
     * On the Java backend, `childScope` uses a non-recording wrapper. To update the unmanaged span, use the returned
     * span directly. If application code updates the current span, use [[resource]] and [[SpanOps.Res.trace]] instead,
-    * and keep the resource open until the work finishes.
+    * and keep the resource open until the work finishes. Use [[startUnmanagedHandle]] when completion must remain
+    * explicit.
     *
     * The builder's finalization strategy does not apply here. The caller must end the span and report errors or
     * cancellation as needed. Use `span.end(timestamp)` to supply an explicit end time.
@@ -82,6 +83,24 @@ sealed trait SpanOps[F[_]] {
     *   [[use]], [[use_]], [[surround]], or [[resource]] for a managed lifecycle
     */
   def startUnmanaged: F[Span[F]]
+
+  /** Starts a span with a tracing scope and explicit completion ownership.
+    *
+    * The caller must complete the returned handle on success, error, and cancellation, or transfer that responsibility
+    * to the code that receives the handle. Abandoning the handle leaves the span open. Use [[resource]] or [[use]] when
+    * the lifetime can be managed by a resource or an effect.
+    *
+    * Unlike [[startUnmanaged]], the handle applies the builder's finalization strategy when completed. Its `trace`
+    * transformation makes the actual span current, including for updates through the current span. Starting the handle
+    * does not make the span current in the caller's context.
+    *
+    * Acquisition is uncancelable. When arranging cleanup or transferring ownership, the caller should also mask the
+    * handoff between acquiring the handle and installing its completion action.
+    *
+    * @see
+    *   [[SpanHandle]] for completion and tracing semantics
+    */
+  def startUnmanagedHandle: F[SpanHandle[F]]
 
   /** Creates a [[Span]] and a [[cats.effect.kernel.Resource Resource]] for using it. Unlike [[startUnmanaged]], the
     * lifecycle of the span is fully managed.
@@ -336,6 +355,8 @@ object SpanOps {
       extends SpanOps[G] {
     def startUnmanaged: G[Span[G]] =
       lift(ops.startUnmanaged).map(_.liftTo[G])
+    def startUnmanagedHandle: G[SpanHandle[G]] =
+      lift(ops.startUnmanagedHandle.map(_.liftTo[G]))
     def resource: Resource[G, Res[G]] =
       ops.resource.mapK(lift).map(res => res.liftTo[G])
     def use[A](f: Span[G] => G[A]): G[A] =

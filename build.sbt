@@ -223,6 +223,8 @@ lazy val `core-trace` = crossProject(JVMPlatform, JSPlatform, NativePlatform)
       ProblemFilters.exclude[ReversedMissingMethodProblem]("org.typelevel.otel4s.trace.Span#Backend.isRecording"),
       // SpanOps is a sealed trait
       ProblemFilters.exclude[ReversedMissingMethodProblem]("org.typelevel.otel4s.trace.SpanOps.startUnmanagedHandle"),
+      // Tracer is a sealed trait
+      ProblemFilters.exclude[ReversedMissingMethodProblem]("org.typelevel.otel4s.trace.Tracer.extractSpanContext"),
       // TraceFlags is a sealed trait
       ProblemFilters.exclude[ReversedMissingMethodProblem]("org.typelevel.otel4s.trace.TraceFlags.isTraceIdRandom"),
       ProblemFilters.exclude[ReversedMissingMethodProblem]("org.typelevel.otel4s.trace.TraceFlags.withSampled"),

@@ -32,7 +32,22 @@ import scala.concurrent.duration.FiniteDuration
   *
   * Finalizers are executed only when the span is enabled and are meant to capture changes at finalization time.
   */
-sealed trait SpanFinalizer
+sealed trait SpanFinalizer {
+
+  /** Applies these updates to the given span.
+    *
+    * Combined finalizers are applied in order. No updates are applied when the span is disabled.
+    *
+    * The caller owns the span lifecycle and must end the span after applying the updates, including when applying them
+    * fails. This method can be used to apply finalizers to spans created with [[SpanOps.startUnmanaged]].
+    *
+    * @param span
+    *   the span to update
+    */
+  final def applyTo[F[_]: Applicative](span: Span[F]): F[Unit] =
+    SpanFinalizer.run(span.backend, this)
+
+}
 
 object SpanFinalizer {
 
@@ -44,6 +59,49 @@ object SpanFinalizer {
 
     /** A strategy that never produces a finalizer. */
     def empty: Strategy = PartialFunction.empty
+
+    /** Produces a finalizer for errors only.
+      *
+      * The function is evaluated when an errored outcome is applied to the strategy.
+      */
+    def onError(f: Throwable => SpanFinalizer): Strategy = { case Resource.ExitCase.Errored(error) =>
+      f(error)
+    }
+
+    /** Produces a finalizer for cancellation only.
+      *
+      * The finalizer is evaluated each time a canceled outcome is applied to the strategy.
+      */
+    def onCancel(finalizer: => SpanFinalizer): Strategy = { case Resource.ExitCase.Canceled =>
+      finalizer
+    }
+
+    /** Produces a finalizer for successful completion only.
+      *
+      * The finalizer is evaluated each time a succeeded outcome is applied to the strategy.
+      */
+    def onSuccess(finalizer: => SpanFinalizer): Strategy = { case Resource.ExitCase.Succeeded =>
+      finalizer
+    }
+
+    /** Combines the finalizers produced by all matching strategies, in the order the strategies are provided.
+      *
+      * The combined strategy is defined when at least one strategy matches the outcome. Each matching strategy produces
+      * its finalizer once per application. With no strategies, the result is equivalent to [[empty]].
+      *
+      * Use `orElse` instead when only the first matching strategy should apply.
+      */
+    def combine(strategies: Strategy*): Strategy =
+      new PartialFunction[Resource.ExitCase, SpanFinalizer] {
+        def isDefinedAt(outcome: Resource.ExitCase): Boolean =
+          strategies.exists(_.isDefinedAt(outcome))
+
+        def apply(outcome: Resource.ExitCase): SpanFinalizer =
+          applyOrElse[Resource.ExitCase, SpanFinalizer](outcome, ec => throw new MatchError(ec))
+
+        override def applyOrElse[A <: Resource.ExitCase, B >: SpanFinalizer](outcome: A, default: A => B): B =
+          strategies.iterator.flatMap(_.lift(outcome)).reduceOption(_ |+| _).getOrElse(default(outcome))
+      }
 
     /** Records errors on abnormal termination and marks the span as errored. */
     def reportAbnormal: Strategy = {

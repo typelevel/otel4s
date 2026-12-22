@@ -40,17 +40,19 @@ Create instruments once and reuse them while the application runs.
 - Use `Counter` for values that only go up.
 - Use `Gauge` for non-additive values such as queue depth or cache size.
 - Use `UpDownCounter` for values that can go up and down.
-- Use `Histogram` for distributions such as durations or payload sizes.
+- Use `Histogram` for distributions such as payload sizes.
+- Use `DurationHistogram` for duration measurements, with automatic conversion to the configured unit.
 
 ```scala mdoc:reset:silent
+import java.util.concurrent.TimeUnit
 import cats.effect.IO
-import org.typelevel.otel4s.metrics.{Counter, Gauge, Histogram, UpDownCounter, Meter}
+import org.typelevel.otel4s.metrics.{Counter, DurationHistogram, Gauge, UpDownCounter, Meter}
 
 case class UserMetrics(
     missingUsers: Counter[IO, Long],
     cachedUsers: Gauge[IO, Long],
     activeRequests: UpDownCounter[IO, Long],
-    lookupDuration: Histogram[IO, Double]
+    lookupDuration: DurationHistogram[IO]
 )
 
 object UserMetrics {
@@ -59,7 +61,7 @@ object UserMetrics {
       missingUsers <- Meter[IO].counter[Long]("user.lookup.missing").create
       cachedUsers <- Meter[IO].gauge[Long]("user.storage.size").create
       activeRequests <- Meter[IO].upDownCounter[Long]("http.server.active_requests").create
-      lookupDuration <- Meter[IO].histogram[Double]("user.lookup.duration").withUnit("ms").create
+      lookupDuration <- Meter[IO].durationHistogram("user.lookup.duration", TimeUnit.SECONDS).create
     } yield UserMetrics(missingUsers, cachedUsers, activeRequests, lookupDuration)
 }
 ```
@@ -69,8 +71,6 @@ object UserMetrics {
 Use the instruments inline with the work they measure.
 
 ```scala mdoc:silent
-import java.util.concurrent.TimeUnit
-
 import cats.effect.{IO, Ref}
 import cats.syntax.all.*
 
@@ -84,7 +84,7 @@ class UserService(
   def handleRequest(userId: Long): IO[Option[User]] =
     metrics.activeRequests.inc() *>
       metrics.lookupDuration
-        .recordDuration(TimeUnit.MILLISECONDS)
+        .recordDuration()
         .surround(
           storage.get.flatMap { current =>
             metrics.cachedUsers.record(current.size.toLong) *>

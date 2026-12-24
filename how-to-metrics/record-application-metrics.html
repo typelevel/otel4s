@@ -227,16 +227,18 @@
           <li>Use <code>Counter</code> for values that only go up.</li>
           <li>Use <code>Gauge</code> for non-additive values such as queue depth or cache size.</li>
           <li>Use <code>UpDownCounter</code> for values that can go up and down.</li>
-          <li>Use <code>Histogram</code> for distributions such as durations or payload sizes.</li>
+          <li>Use <code>Histogram</code> for distributions such as payload sizes.</li>
+          <li>Use <code>DurationHistogram</code> for duration measurements, with automatic conversion to the configured unit.</li>
         </ul>
-        <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.</span><span class="type-name">IO</span><span>
-</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">metrics</span><span>.{</span><span class="type-name">Counter</span><span>, </span><span class="type-name">Gauge</span><span>, </span><span class="type-name">Histogram</span><span>, </span><span class="type-name">UpDownCounter</span><span>, </span><span class="type-name">Meter</span><span>}
+        <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">java</span><span>.</span><span class="identifier">util</span><span>.</span><span class="identifier">concurrent</span><span>.</span><span class="type-name">TimeUnit</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.</span><span class="type-name">IO</span><span>
+</span><span class="keyword">import</span><span> </span><span class="identifier">org</span><span>.</span><span class="identifier">typelevel</span><span>.</span><span class="identifier">otel4s</span><span>.</span><span class="identifier">metrics</span><span>.{</span><span class="type-name">Counter</span><span>, </span><span class="type-name">DurationHistogram</span><span>, </span><span class="type-name">Gauge</span><span>, </span><span class="type-name">UpDownCounter</span><span>, </span><span class="type-name">Meter</span><span>}
 
 </span><span class="keyword">case</span><span> </span><span class="keyword">class</span><span> </span><span class="type-name">UserMetrics</span><span>(
     </span><span class="identifier">missingUsers</span><span>: </span><span class="type-name">Counter</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Long</span><span>],
     </span><span class="identifier">cachedUsers</span><span>: </span><span class="type-name">Gauge</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Long</span><span>],
     </span><span class="identifier">activeRequests</span><span>: </span><span class="type-name">UpDownCounter</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Long</span><span>],
-    </span><span class="identifier">lookupDuration</span><span>: </span><span class="type-name">Histogram</span><span>[</span><span class="type-name">IO</span><span>, </span><span class="type-name">Double</span><span>]
+    </span><span class="identifier">lookupDuration</span><span>: </span><span class="type-name">DurationHistogram</span><span>[</span><span class="type-name">IO</span><span>]
 )
 
 </span><span class="keyword">object</span><span> </span><span class="type-name">UserMetrics</span><span> {
@@ -245,15 +247,13 @@
       </span><span class="identifier">missingUsers</span><span> &lt;- </span><span class="type-name">Meter</span><span>[</span><span class="type-name">IO</span><span>].</span><span class="identifier">counter</span><span>[</span><span class="type-name">Long</span><span>](</span><span class="string-literal">&quot;user.lookup.missing&quot;</span><span>).</span><span class="identifier">create</span><span>
       </span><span class="identifier">cachedUsers</span><span> &lt;- </span><span class="type-name">Meter</span><span>[</span><span class="type-name">IO</span><span>].</span><span class="identifier">gauge</span><span>[</span><span class="type-name">Long</span><span>](</span><span class="string-literal">&quot;user.storage.size&quot;</span><span>).</span><span class="identifier">create</span><span>
       </span><span class="identifier">activeRequests</span><span> &lt;- </span><span class="type-name">Meter</span><span>[</span><span class="type-name">IO</span><span>].</span><span class="identifier">upDownCounter</span><span>[</span><span class="type-name">Long</span><span>](</span><span class="string-literal">&quot;http.server.active_requests&quot;</span><span>).</span><span class="identifier">create</span><span>
-      </span><span class="identifier">lookupDuration</span><span> &lt;- </span><span class="type-name">Meter</span><span>[</span><span class="type-name">IO</span><span>].</span><span class="identifier">histogram</span><span>[</span><span class="type-name">Double</span><span>](</span><span class="string-literal">&quot;user.lookup.duration&quot;</span><span>).</span><span class="identifier">withUnit</span><span>(</span><span class="string-literal">&quot;ms&quot;</span><span>).</span><span class="identifier">create</span><span>
+      </span><span class="identifier">lookupDuration</span><span> &lt;- </span><span class="type-name">Meter</span><span>[</span><span class="type-name">IO</span><span>].</span><span class="identifier">durationHistogram</span><span>(</span><span class="string-literal">&quot;user.lookup.duration&quot;</span><span>, </span><span class="type-name">TimeUnit</span><span>.</span><span class="type-name">SECONDS</span><span>).</span><span class="identifier">create</span><span>
     } </span><span class="keyword">yield</span><span> </span><span class="type-name">UserMetrics</span><span>(</span><span class="identifier">missingUsers</span><span>, </span><span class="identifier">cachedUsers</span><span>, </span><span class="identifier">activeRequests</span><span>, </span><span class="identifier">lookupDuration</span><span>)
 }</span></code></pre>
         
         <h2 id="_3-record-measurements-in-application-code" class="section"><a class="anchor-link left" href="#_3-record-measurements-in-application-code"><i class="icofont-laika link">&#xef71;</i></a>3. Record measurements in application code</h2>
         <p>Use the instruments inline with the work they measure.</p>
-        <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">java</span><span>.</span><span class="identifier">util</span><span>.</span><span class="identifier">concurrent</span><span>.</span><span class="type-name">TimeUnit</span><span>
-
-</span><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.{</span><span class="type-name">IO</span><span>, </span><span class="type-name">Ref</span><span>}
+        <pre><code class="nohighlight"><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">effect</span><span>.{</span><span class="type-name">IO</span><span>, </span><span class="type-name">Ref</span><span>}
 </span><span class="keyword">import</span><span> </span><span class="identifier">cats</span><span>.</span><span class="identifier">syntax</span><span>.</span><span class="identifier">all</span><span>.*
 
 </span><span class="keyword">case</span><span> </span><span class="keyword">class</span><span> </span><span class="type-name">User</span><span>(</span><span class="identifier">id</span><span>: </span><span class="type-name">Long</span><span>, </span><span class="identifier">email</span><span>: </span><span class="type-name">String</span><span>)
@@ -266,7 +266,7 @@
   </span><span class="keyword">def</span><span> </span><span class="declaration-name">handleRequest</span><span>(</span><span class="identifier">userId</span><span>: </span><span class="type-name">Long</span><span>): </span><span class="type-name">IO</span><span>[</span><span class="type-name">Option</span><span>[</span><span class="type-name">User</span><span>]] =
     </span><span class="identifier">metrics</span><span>.</span><span class="identifier">activeRequests</span><span>.</span><span class="identifier">inc</span><span>() *&gt;
       </span><span class="identifier">metrics</span><span>.</span><span class="identifier">lookupDuration</span><span>
-        .</span><span class="identifier">recordDuration</span><span>(</span><span class="type-name">TimeUnit</span><span>.</span><span class="type-name">MILLISECONDS</span><span>)
+        .</span><span class="identifier">recordDuration</span><span>()
         .</span><span class="identifier">surround</span><span>(
           </span><span class="identifier">storage</span><span>.</span><span class="identifier">get</span><span>.</span><span class="identifier">flatMap</span><span> { </span><span class="identifier">current</span><span> =&gt;
             </span><span class="identifier">metrics</span><span>.</span><span class="identifier">cachedUsers</span><span>.</span><span class="identifier">record</span><span>(</span><span class="identifier">current</span><span>.</span><span class="identifier">size</span><span>.</span><span class="identifier">toLong</span><span>) *&gt;

@@ -174,6 +174,50 @@ abstract class BaseMeterSuite extends CatsEffectSuite {
     } yield assertEquals(metrics, List(expected))
   }
 
+  sdkTest("DurationHistogram - convert recorded durations to the configured unit") { sdk =>
+    val expected = MetricData
+      .histogram(
+        name = "duration",
+        values = List(0.25),
+        boundaries = BucketBoundaries(0.1, 0.5, 1.0),
+        exemplarValue = Some(0.25)
+      )
+      .copy(unit = Some("s"), description = Some("request duration"))
+
+    for {
+      meter <- sdk.provider.get("meter")
+      histogram <- meter
+        .durationHistogram("duration", TimeUnit.SECONDS)
+        .withDescription("request duration")
+        .withExplicitBucketBoundaries(BucketBoundaries(0.1, 0.5, 1.0))
+        .create
+      _ <- histogram.record(250.millis)
+      metrics <- sdk.collectMetrics
+    } yield assertEquals(metrics, List(expected))
+  }
+
+  sdkTest("DurationHistogram - record elapsed duration in the configured unit") { sdk =>
+    val expected = MetricData
+      .histogram(
+        name = "duration",
+        values = List(0.25),
+        boundaries = BucketBoundaries(0.1, 0.5)
+      )
+      .copy(unit = Some("ms"))
+
+    TestControl.executeEmbed {
+      for {
+        meter <- sdk.provider.get("meter")
+        histogram <- meter
+          .durationHistogram("duration", TimeUnit.MILLISECONDS)
+          .withExplicitBucketBoundaries(BucketBoundaries(0.1, 0.5))
+          .create
+        _ <- histogram.recordDuration().surround(IO.sleep(250.micros))
+        metrics <- sdk.collectMetrics
+      } yield assertEquals(metrics, List(expected))
+    }
+  }
+
   sdkTest("Synchronous Meter - liftTo records values") { sdk =>
     type G[A] = Kleisli[IO, Unit, A]
 

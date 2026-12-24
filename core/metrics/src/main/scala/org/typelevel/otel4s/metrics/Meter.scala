@@ -22,6 +22,8 @@ import cats.effect.kernel.Resource
 import cats.mtl.LiftValue
 import org.typelevel.otel4s.metrics.meta.InstrumentMeta
 
+import scala.concurrent.duration.TimeUnit
+
 @annotation.implicitNotFound("""
 Could not find the `Meter` for ${F}. `Meter` can be one of the following:
 
@@ -262,6 +264,12 @@ meterProvider
       */
     def histogram[A: MeasurementValue](name: String): Histogram.Builder[F, A]
 
+    /** Creates a histogram that records durations in the given time unit.
+      *
+      * Recorded durations are converted to the configured unit, which also defines the unit of bucket boundaries.
+      */
+    def durationHistogram(name: String, timeUnit: TimeUnit): DurationHistogram.Builder[F]
+
     /** Creates a builder of [[UpDownCounter]] instrument that records values of type `A`.
       *
       * The [[UpDownCounter]] is non-monotonic. This means the aggregated value can increase and decrease.
@@ -355,6 +363,9 @@ meterProvider
       def histogram[A: MeasurementValue](name: String): Histogram.Builder[G, A] =
         meter.histogram[A](name).liftTo[G]
 
+      def durationHistogram(name: String, timeUnit: TimeUnit): DurationHistogram.Builder[G] =
+        meter.durationHistogram(name, timeUnit).liftTo[G]
+
       def upDownCounter[A: MeasurementValue](name: String): UpDownCounter.Builder[G, A] =
         meter.upDownCounter[A](name).liftTo[G]
 
@@ -403,6 +414,9 @@ meterProvider
           ): Histogram.Builder[F, A] = this
           def create: F[Histogram[F, A]] = F.pure(Histogram.noop)
         }
+
+      def durationHistogram(name: String, timeUnit: TimeUnit): DurationHistogram.Builder[F] =
+        DurationHistogram.builder(histogram[Double](name), timeUnit)
 
       def upDownCounter[A: MeasurementValue](
           name: String

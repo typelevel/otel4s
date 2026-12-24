@@ -24,6 +24,8 @@ import org.typelevel.otel4s.metrics._
 import org.typelevel.otel4s.metrics.meta.InstrumentMeta
 import org.typelevel.otel4s.oteljava.context.AskContext
 
+import scala.concurrent.duration.TimeUnit
+
 private[oteljava] class MeterImpl[F[_]: Async: AskContext](jMeter: JMeter) extends Meter.Unsealed[F] {
 
   val meta: InstrumentMeta[F] = InstrumentMeta.enabled
@@ -33,6 +35,9 @@ private[oteljava] class MeterImpl[F[_]: Async: AskContext](jMeter: JMeter) exten
 
   def histogram[A: MeasurementValue](name: String): Histogram.Builder[F, A] =
     HistogramBuilderImpl(jMeter, name)
+
+  def durationHistogram(name: String, timeUnit: TimeUnit): DurationHistogram.Builder[F] =
+    DurationHistogram.builder(histogram[Double](name), timeUnit)
 
   def upDownCounter[A: MeasurementValue](name: String): UpDownCounter.Builder[F, A] =
     UpDownCounterBuilderImpl(jMeter, name)

@@ -76,6 +76,7 @@ val MUnitScalaCheckVersion = "1.3.1"
 val MUnitCatsEffectVersion = "2.2.1"
 val MUnitDisciplineVersion = "2.0.0"
 val MUnitScalaCheckEffectVersion = "2.1.0"
+// must match the version used by opentelemetry-java-instrumentation, enforced by `libraryDependencySchemes`
 val OpenTelemetryVersion = "1.69.1"
 val OpenTelemetryAlphaVersion = s"$OpenTelemetryVersion-alpha"
 val OpenTelemetryInstrumentationVersion = "2.34.0"
@@ -90,6 +91,9 @@ val ScodecVersion = "1.2.5"
 val VaultVersion = "3.7.0"
 val Http4sVersion = "0.23.33"
 val ScribeVersion = "3.17.0"
+
+// fails the 'update' when otel4s and opentelemetry-java-instrumentation depend on different versions of opentelemetry-java
+ThisBuild / libraryDependencySchemes += "io.opentelemetry" % "opentelemetry-api" % "strict"
 
 lazy val scalaReflectDependency = Def.settings(
   libraryDependencies ++= {
